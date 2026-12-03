@@ -951,8 +951,11 @@ async function fetchLinkedFile(
 		);
 
 	const path = toPath(href);
+	// Some portal rows emit `AGU=` even though the document endpoint expects the
+	// active account group used by the rest of the portal (`AGU=0`).
+	const requestPath = path.replace(/([?&]AGU)=(&|$)/i, '$1=0$2');
 
-	const base64 = await session.getBase64(path);
+	const base64 = await session.getBase64(requestPath, page);
 
 	// Name the path that was tried; "not found" on its own is undiagnosable.
 	if (!base64)
@@ -963,7 +966,7 @@ async function fetchLinkedFile(
 
 	return {
 		base64,
-		fileName: path.split('/').pop()?.split('?')[0] ?? identifier
+		fileName: requestPath.split('/').pop()?.split('?')[0] ?? identifier
 	};
 }
 

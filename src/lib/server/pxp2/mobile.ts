@@ -163,4 +163,48 @@ export class StudentVueMobileClient {
 			};
 		}
 	}
+
+	async documents(): Promise<unknown> {
+		if (!this.accessToken) await this.login();
+
+		const payload = await this.post(
+			'GetStudentDocuments',
+			{ childIntID: 0, languageCode: 'en' },
+			`Bearer ${this.accessToken}`
+		);
+		const data = responseData(payload);
+		if (data === undefined) throw new PortalError('StudentVUE returned no document data.');
+		return data;
+	}
+
+	async documentContent(documentGU: string): Promise<unknown> {
+		if (!this.accessToken) await this.login();
+
+		const payload = await this.post(
+			'GetStudentDocumentContent',
+			{ childIntID: 0, documentGU },
+			`Bearer ${this.accessToken}`
+		);
+		const data = responseData(payload);
+		if (data === undefined) throw new PortalError('StudentVUE returned no document content.');
+		return data;
+	}
+
+	async attachmentContent(attachmentGU: string): Promise<unknown> {
+		if (!this.accessToken) await this.login();
+
+		const payload = await this.post(
+			'GetSynergyMailGetAttachment',
+			{
+				childIntID: 0,
+				attachmentGU,
+				smAttachmentGU: attachmentGU,
+				attachmentId: attachmentGU
+			},
+			`Bearer ${this.accessToken}`
+		);
+		const data = responseData(payload);
+		if (data === undefined) throw new PortalError('StudentVUE returned no attachment data.');
+		return data;
+	}
 }

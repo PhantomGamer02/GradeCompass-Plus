@@ -207,8 +207,14 @@ export class PortalSession {
 	}
 
 	/** GETs a portal file (photo, report card PDF) as base64. */
-	async getBase64(path: string): Promise<string | undefined> {
-		const response = await this.request(path, { headers: { 'User-Agent': USER_AGENT } });
+	async getBase64(path: string, referer = '/PXP2_Student.aspx'): Promise<string | undefined> {
+		const response = await this.request(path, {
+			headers: {
+				'User-Agent': USER_AGENT,
+				Accept: 'application/pdf,application/octet-stream,image/*,*/*;q=0.8',
+				Referer: `${this.origin}${referer}`
+			}
+		});
 
 		if (!response.ok) return undefined;
 
