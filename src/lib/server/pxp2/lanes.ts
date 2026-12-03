@@ -14,23 +14,25 @@
  * silently returns nothing looks healthy for months.
  */
 
-import type { Absence, Attendance, Period } from '$lib/types/Attendance';
+import type {
+	Absence,
+	Attendance,
+	AttendanceDetailPeriod,
+	Period
+} from '$lib/types/Attendance';
 import type { CourseHistory, CourseHistoryCourse } from '$lib/types/CourseHistory';
 import type { Documents, StudentDocumentData } from '$lib/types/Documents';
 import type { InboxItemListingsMessageXML, MailData } from '$lib/types/MailData';
 import type { StudentInfo } from '$lib/types/StudentInfo';
-import {
-	PortalAuthError,
-	PortalError,
-	looksLikeLoginPage,
-	type PortalSession
-} from './client';
+import { PortalAuthError, PortalError, looksLikeLoginPage, type PortalSession } from './client';
 import type { PortalContext } from './gradebook';
-import { decodeEntities, stripTags } from './html';
+import { decodeEntities, readCellValue, stripTags } from './html';
 import {
 	findNavPath,
 	normalizeDate,
 	parseAttendanceDates,
+	parseAttendanceCalendarDates,
+	parseAttendanceRows,
 	parseCellHref,
 	parseDocumentKeys,
 	parseGridRows,
@@ -397,40 +399,253 @@ export async function fetchStudentInfo(
  * ------------------------------------------------------------------ */
 
 const ATT_CALENDAR_DAY = '/service/PXP2Communication.asmx/AttGetCalendarDay';
-const MAX_ATTENDANCE_DAYS = 60;
+const MAX_ATTENDANCE_DAYS = 400;
+
+function schoolYearProbeDates(referenceDates: string[]): string[] {
+	const parsed = referenceDates
+		.map((value) => {
+			const match = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+			return match
+				? new Date(Number(match[3]), Number(match[1]) - 1, Number(match[2]))
+				: undefined;
+		})
+		.filter((date): date is Date => date !== undefined && !Number.isNaN(date.getTime()));
+	const reference = parsed.at(-1) ?? new Date();
+	const startYear = reference.getMonth() >= 6 ? reference.getFullYear() : reference.getFullYear() - 1;
+	const hasAugustDate = parsed.some((date) => date.getMonth() === 7);
+	const start = new Date(startYear, hasAugustDate ? 7 : 8, 1);
+	const end = new Date(startYear + 1, 5, 30);
+	const dates: string[] = [];
+
+	for (const date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) {
+		if (date.getDay() === 0 || date.getDay() === 6) continue;
+		dates.push(`${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`);
+	}
+
+	return dates;
+}
 
 interface CalendarDayResponse {
 	d?: {
 		Error?: { Message?: string } | string | null;
 		Data?: {
 			PeriodDailySummary?: {
-				Schools?: { Terms?: { Rows?: GridRow[] }[] }[];
+				Schools?: { SchoolName?: string; Terms?: { Rows?: GridRow[] }[] }[];
+				[key: string]: unknown;
 			};
+			PeriodSummary?: {
+				Schools?: { SchoolName?: string; Terms?: { Rows?: GridRow[] }[] }[];
+			};
+			[key: string]: unknown;
 		};
+		[key: string]: unknown;
 	};
 }
 
-function attendancePeriod(row: GridRow, schoolName: string): Period {
+interface CalendarDayData {
+	rows: GridRow[];
+	schedulePeriods: Period[];
+	scheduleDetails: AttendanceDetailPeriod[];
+	notScheduled: boolean;
+	note: string;
+	reason: string;
+	codeReasonType: string;
+	codeDescription: string;
+}
+
+/**
+ * Day notes are not consistently placed in the portal response. Some
+ * districts put them on PeriodDailySummary, while others put them on a
+ * containing day object. Search object properties, but do not descend into
+ * period rows: those are period-level values, not the day's note.
+ */
+function nestedDayText(value: unknown, names: string[], depth = 0): string {
+	if (depth > 5 || value === null || typeof value !== 'object' || Array.isArray(value)) return '';
+
+	const record = value as Record<string, unknown>;
+	const wanted = new Set(names.map((name) => name.toLowerCase()));
+	for (const [key, raw] of Object.entries(record)) {
+		if (wanted.has(key.toLowerCase())) {
+			const result = text(record as GridRow, key);
+			if (result) return result;
+		}
+	}
+
+	for (const [key, nested] of Object.entries(record)) {
+		if (/^(rows?|periods?)$/i.test(key)) continue;
+		const result = nestedDayText(nested, names, depth + 1);
+		if (result) return result;
+	}
+
+	return '';
+}
+
+function firstRowText(rows: GridRow[], names: string[]): string {
+	for (const row of rows) {
+		const value = text(row, ...names);
+		if (value) return value;
+	}
+
+	return '';
+}
+
+function attendanceSchedule(rows: GridRow[], schoolName: string): {
+	periods: Period[];
+	details: AttendanceDetailPeriod[];
+} {
+	const periods: Period[] = [];
+	const details: AttendanceDetailPeriod[] = [];
+
+	for (const row of rows) {
+		const number = text(row, 'Period', 'PeriodNumber', 'periodNumber', 'PeriodNum');
+		if (!number || !Array.isArray(row.Sections)) continue;
+
+		for (const rawSection of row.Sections) {
+			if (typeof rawSection !== 'object' || rawSection === null || Array.isArray(rawSection))
+				continue;
+			const section = rawSection as GridRow;
+			const reason = text(section, 'ReasonDescription', 'Description', 'Reason') ?? '';
+			const course = text(section, 'Course', 'CourseTitle', 'ClassName') ?? '';
+			const room = text(section, 'Room', 'RoomName', 'Location') ?? '';
+			const teacher = text(section, 'Teacher', 'Staff', 'TeacherName') ?? '';
+			const icon = text(section, 'ReasonTypeIcon', 'IconName', 'AttendanceIcon') ?? '';
+			const time = text(row, 'Time', 'PeriodTime', 'timeRange') ?? '';
+
+			periods.push({
+				_Number: number,
+				_Name: reason,
+				_Reason: reason,
+				_Course: course,
+				_Staff: teacher,
+				_StaffEMail: '',
+				_IconName: icon,
+				_SchoolName: schoolName,
+				_StaffGU: text(section, 'StaffGU') ?? '',
+				_OrgYearGU: ''
+			});
+			details.push({
+				_Number: number,
+				_Name: reason,
+				_Time: time,
+				_Course: course,
+				_Room: room,
+				_Teacher: teacher,
+				_Reason: reason,
+				_Note: ''
+			});
+		}
+	}
+
+	return { periods, details };
+}
+
+function attendanceGridPeriod(row: GridRow, column: string, schoolName: string): Period {
+	const raw = row[column];
+	const markup = attendanceCellValue(raw);
+	const icon = markup.match(/\bclass=["']([^"']*\batt-icon\b[^"']*)["']/i)?.[1] ?? '';
+	const code = markup.match(/\bdata-type=["']([^"']+)["']/i)?.[1]?.toUpperCase() ?? '';
+	const codeStatus: Record<string, string> = {
+		ABS: 'Absent',
+		TDY: 'Tardy',
+		EXC: 'Excused',
+		ACT: 'Activity'
+	};
+	const status = attendanceCellText(row, column) ?? '';
+	const number = column.match(/^AttPeriods?_([^.]*)/i)?.[1] ?? '';
+	const reason = status || codeStatus[code] || '';
+
 	return {
-		_Number: text(row, 'Period', 'PeriodNumber', 'periodNumber', 'PeriodNum') ?? '',
-		_Name:
-			text(
-				row,
-				'AttendanceStatus',
-				'Status',
-				'AttendanceReason',
-				'Reason',
-				'ReasonType',
-				'Name'
-			) ?? '',
-		_Reason: text(row, 'ReasonDescription', 'Description', 'Note', 'Comment') ?? '',
-		_Course: text(row, 'Course', 'CourseTitle', 'ClassName') ?? '',
-		_Staff: text(row, 'Teacher', 'Staff', 'TeacherName') ?? '',
+		_Number: number,
+		_Name: reason || icon,
+		_Reason: reason,
+		_Course: '',
+		_Staff: '',
 		_StaffEMail: '',
-		_IconName: text(row, 'IconName', 'AttendanceIcon', 'Icon') ?? '',
+		_IconName: [icon, code].filter(Boolean).join(' '),
 		_SchoolName: schoolName,
 		_StaffGU: '',
 		_OrgYearGU: ''
+	};
+}
+
+function attendanceCellValue(value: unknown): string {
+	if (typeof value === 'string') return readCellValue(value) ?? value;
+	if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+	if (typeof value === 'object' && value !== null && 'value' in value)
+		return attendanceCellValue((value as { value?: unknown }).value);
+	return '';
+}
+
+function attendanceCellText(row: GridRow, column: string): string | undefined {
+	const value = attendanceCellValue(row[column]);
+	if (!value) return undefined;
+	return (value.includes('<') ? stripTags(value) : decodeEntities(value).trim()) || undefined;
+}
+
+function isNotScheduledAttendanceValue(value: unknown): boolean {
+	const content = attendanceCellValue(value);
+	return /not\s*scheduled|non[-\s]?instructional|data-type=["']?NS\b|icon[_-]?not[-_]?scheduled/i.test(
+		content
+	);
+}
+
+function attendanceGridRecord(row: GridRow, schoolName: string): Absence | undefined {
+	const date = normalizeDate(text(row, 'Date'));
+	if (!date) return undefined;
+
+	const periodColumns = Object.keys(row).filter((key) => /^AttPeriods?_/i.test(key));
+	const scheduledPeriodColumns = periodColumns.filter(
+		(key) => !isNotScheduledAttendanceValue(row[key])
+	);
+	const reason = attendanceCellText(row, 'AttAllDayReason') ?? '';
+	const note =
+		text(
+			row,
+			'AttAllDayNote',
+			'AttAllDayNotes',
+			'AttNote',
+			'AttendanceNote',
+			'AbsenceNote',
+			'AllDayNote',
+			'Note',
+			'Comment'
+		) ?? '';
+	const dayReason =
+		reason ||
+		(periodColumns.length > 0 && scheduledPeriodColumns.length === 0
+			? 'Not Scheduled'
+			: '');
+	const periods = scheduledPeriodColumns.map((key) => attendanceGridPeriod(row, key, schoolName));
+	const details = {
+		_SchoolName: schoolName,
+		_TermName: '',
+		_Date: date,
+		_Reason: dayReason,
+		_ArrivalTime: '',
+		_DepartureTime: '',
+		_RotationDay: '',
+		_Note: note,
+		Periods: periods.map((period) => ({
+			_Number: period._Number,
+			_Name: period._Name,
+			_Time: '',
+			_Course: period._Course,
+			_Room: '',
+			_Teacher: period._Staff,
+			_Reason: period._Reason,
+			_Note: ''
+		}))
+	};
+
+	return {
+		Periods: { Period: periods },
+		_AbsenceDate: date,
+		_Reason: reason,
+		_Note: note,
+		_DailyIconName: '',
+		_CodeAllDayReasonType: '',
+		_CodeAllDayDescription: dayReason,
+		Details: { ...details, _Note: note }
 	};
 }
 
@@ -439,17 +654,16 @@ async function fetchCalendarDay(
 	context: PortalContext,
 	date: string,
 	refererPath: string
-): Promise<GridRow[]> {
+): Promise<CalendarDayData> {
 	const referer = new URL(refererPath, session.origin);
 	if (!referer.searchParams.has('AGU')) referer.searchParams.set('AGU', context.agu);
 
 	const response = await session.postJson<CalendarDayResponse>(
 		ATT_CALENDAR_DAY,
-		{ date },
+		{ agu: Number(context.agu), date },
 		{ AGU: context.agu, Referer: referer.toString() }
 	);
-	if (!response.d)
-		throw new PortalError('The portal returned an unexpected attendance response.');
+	if (!response.d) throw new PortalError('The portal returned an unexpected attendance response.');
 
 	if (response.d.Error) {
 		const error = response.d.Error;
@@ -457,13 +671,61 @@ async function fetchCalendarDay(
 		throw new PortalError(message || 'The portal could not load attendance for this date.');
 	}
 
-	const schools = response.d.Data?.PeriodDailySummary?.Schools;
-	if (!schools)
-		throw new PortalError('The portal returned no attendance details for this date.');
+	const schools = response.d.Data?.PeriodDailySummary?.Schools ?? [];
+	const periodSummarySchools = response.d.Data?.PeriodSummary?.Schools ?? [];
+	if (schools.length === 0 && periodSummarySchools.length === 0) {
+		return {
+			rows: [],
+			schedulePeriods: [],
+			scheduleDetails: [],
+			notScheduled: true,
+			note: '',
+			reason: '',
+			codeReasonType: '',
+			codeDescription: 'Not Scheduled'
+		};
+	}
 
-	return schools.flatMap((school) =>
+	const summary = response.d.Data?.PeriodDailySummary;
+	const summaryRows = schools.flatMap((school) =>
 		(school.Terms ?? []).flatMap((term) => term.Rows ?? [])
 	);
+	const scheduleRows = periodSummarySchools.flatMap((school) =>
+		(school.Terms ?? []).flatMap((term) => term.Rows ?? [])
+	);
+	const schedule = attendanceSchedule(scheduleRows, schools[0]?.SchoolName ?? '');
+	return {
+		rows: summaryRows,
+		schedulePeriods: schedule.periods,
+		scheduleDetails: schedule.details,
+		notScheduled: false,
+		note:
+			firstRowText(summaryRows, [
+				'AttendanceNote',
+				'AttAllDayNote',
+				'AttAllDayNotes',
+				'DailyNote',
+				'AllDayNote',
+				'AbsenceNote',
+				'Note',
+				'Comment'
+			]) ||
+			nestedDayText(response.d.Data, [
+			'AttendanceNote',
+		'AttAllDayNote',
+		'AttAllDayNotes',
+		'DailyNote',
+		'AllDayNote',
+		'AbsenceNote',
+		'Note',
+		'Comment'
+			]),
+		reason:
+			firstRowText(summaryRows, ['DailyReason', 'AllDayReason', 'Reason']) ||
+			nestedDayText(summary, ['DailyReason', 'AllDayReason', 'Reason']),
+		codeReasonType: nestedDayText(summary, ['CodeAllDayReasonType']),
+		codeDescription: nestedDayText(summary, ['CodeAllDayDescription'])
+	};
 }
 
 /** Reads historical event details from the portal when the mobile API omits them. */
@@ -473,38 +735,114 @@ export async function fetchPortalAttendance(
 ): Promise<Attendance> {
 	const { html, path } = await resolveModulePage(session, context, 'attendance');
 	const schoolName = context.school?.SchoolName ?? '';
-	const dates = parseAttendanceDates(html).slice(0, MAX_ATTENDANCE_DAYS);
-	const absences: Absence[] = [];
+	const rows = parseAttendanceRows(html);
+	const schoolDays = [
+		...new Set(rows.map((row) => normalizeDate(text(row, 'Date'))).filter((date) => Boolean(date)))
+	];
+	const gridRecords = new Map<string, Absence>();
+	for (const row of rows) {
+		const record = attendanceGridRecord(row, schoolName);
+		if (record && !gridRecords.has(record._AbsenceDate))
+			gridRecords.set(record._AbsenceDate, record);
+	}
+	const directRecords = [...gridRecords.values()];
+	const calendarDates = parseAttendanceCalendarDates(html);
+	const dates = [
+		...new Set([
+			...directRecords.map((record) => record._AbsenceDate),
+			...schoolDays,
+			...parseAttendanceDates(html),
+			...calendarDates,
+			...schoolYearProbeDates(calendarDates.length > 0 ? calendarDates : schoolDays)
+		])
+	].slice(0, MAX_ATTENDANCE_DAYS);
+	const absences: Absence[] = [...directRecords];
+	const scheduledDays = new Set(schoolDays);
 	const warnings: string[] = [];
 
-	for (const date of dates) {
-		try {
-			const rows = await fetchCalendarDay(session, context, date, path);
-			if (rows.length === 0) continue;
+	for (let batchStart = 0; batchStart < dates.length; batchStart += 8) {
+		const batch = dates.slice(batchStart, batchStart + 8);
+		await Promise.all(
+			batch.map(async (date) => {
+			try {
+			const day = await fetchCalendarDay(session, context, date, path);
+			const rows = day.rows;
+			if (day.schedulePeriods.length > 0) scheduledDays.add(date);
 
-			absences.push({
-				Periods: { Period: rows.map((row) => attendancePeriod(row, schoolName)) },
+			const fetchedRecord: Absence = {
+				Periods: {
+					Period: day.schedulePeriods
+				},
 				_AbsenceDate: date,
-				_Reason: text(rows[0] ?? {}, 'DailyReason', 'AllDayReason', 'Reason') ?? '',
-				_Note: text(rows[0] ?? {}, 'Note', 'Comment') ?? '',
+				_Reason: day.reason,
+				_Note: day.note,
 				_DailyIconName: '',
-				_CodeAllDayReasonType: text(rows[0] ?? {}, 'CodeAllDayReasonType') ?? '',
+				_CodeAllDayReasonType: day.codeReasonType,
+				_CodeAllDayDescription: day.notScheduled ? 'Not Scheduled' : day.codeDescription,
+				Details: {
+					_SchoolName: schoolName,
+					_TermName: '',
+					_Date: date,
+					_Reason: day.reason,
+					_ArrivalTime: '',
+					_DepartureTime: '',
+					_RotationDay: firstRowText(rows, ['RotationDay']),
+					_Note: day.note,
+					Periods: day.scheduleDetails
+				}
+			};
+			const existingIndex = absences.findIndex((record) => record._AbsenceDate === date);
+			if (existingIndex < 0) {
+				absences.push(fetchedRecord);
+				return;
+			}
+
+			const existing = absences[existingIndex]!;
+			const existingPeriods = existing.Periods.Period ?? [];
+			absences[existingIndex] = {
+				...existing,
+				Periods: {
+					Period:
+						(fetchedRecord.Periods.Period?.length ?? 0) > 0
+							? fetchedRecord.Periods.Period
+							: existingPeriods
+				},
+				_Reason: existing._Reason || fetchedRecord._Reason,
+				_Note: existing._Note || fetchedRecord._Note,
 				_CodeAllDayDescription:
-					text(rows[0] ?? {}, 'CodeAllDayDescription') ?? ''
-			});
-		} catch (error) {
+					existing._CodeAllDayDescription || fetchedRecord._CodeAllDayDescription,
+				Details: fetchedRecord.Details
+					? {
+						...fetchedRecord.Details,
+						_Reason: fetchedRecord.Details._Reason || existing.Details?._Reason || existing._Reason,
+						_Note: fetchedRecord.Details._Note || existing.Details?._Note || existing._Note
+					}
+					: existing.Details
+			};
+			} catch (error) {
 			if (error instanceof PortalAuthError) throw error;
 			warnings.push(
 				`Could not load attendance for ${date}: ${
 					error instanceof Error ? error.message : String(error)
 				}`
 			);
+			}
+			})
+		);
 		}
-	}
+
+	absences.sort((a, b) => Date.parse(a._AbsenceDate) - Date.parse(b._AbsenceDate));
 
 	return {
 		Absences: { Absence: absences },
 		_SchoolName: schoolName,
+		_SchoolDays: [...scheduledDays].sort(
+			(a, b) => Date.parse(a) - Date.parse(b)
+		),
+		_SchoolDaysWarning:
+			scheduledDays.size === 0
+				? 'StudentVUE returned no school-day calendar dates; month navigation is unavailable.'
+				: undefined,
 		_HistoryWarning: warnings.length > 0 ? warnings.join('; ') : undefined
 	};
 }

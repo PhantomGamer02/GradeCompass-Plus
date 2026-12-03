@@ -237,7 +237,34 @@ export const CALENDAR_DAY_RESPONSE = {
 										Course: 'Chemistry & Lab',
 										Teacher: 'Dana Brooks',
 										AttendanceStatus: 'Excused',
-										ReasonDescription: 'Illness'
+										ReasonDescription: 'Illness',
+										Note: 'Fixture day note'
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			PeriodSummary: {
+				Schools: [
+					{
+						SchoolName: 'North High School',
+						Terms: [
+							{
+								Rows: [
+									{
+										Period: 1,
+										Time: '8:15 AM',
+										Sections: [
+											{
+												Course: 'Chemistry & Lab',
+												Room: '101',
+												Teacher: 'Dana Brooks',
+												Reason: '',
+												Note: ''
+											}
+										]
 									}
 								]
 							}

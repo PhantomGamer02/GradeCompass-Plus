@@ -126,6 +126,28 @@ function humanReason(row: JsonRecord): string {
 	return /^\d+$/.test(reason) ? '' : reason;
 }
 
+function humanNote(row: JsonRecord): string {
+	return firstText(
+		row,
+		'attendanceNote',
+		'dailyAttendanceNote',
+		'attendanceEventNote',
+		'attAllDayNote',
+		'attNote',
+		'absenceNote',
+		'absenceNotes',
+		'allDayNote',
+		'allDayNotes',
+		'noteText',
+		'noteDescription',
+		'note',
+		'notes',
+		'commentDescription',
+		'comment',
+		'comments'
+	);
+}
+
 function attendanceStatus(row: JsonRecord): string {
 	return firstText(
 		row,
@@ -140,12 +162,13 @@ function attendanceStatus(row: JsonRecord): string {
 function mapDetailPeriod(row: JsonRecord): AttendanceDetailPeriod {
 	return {
 		_Number: firstText(row, 'periodNumber', 'period', 'periodNum', 'number'),
+		_Name: attendanceStatus(row) || humanReason(row),
 		_Time: firstText(row, 'time', 'periodTime', 'timeRange', 'startTime'),
 		_Course: firstText(row, 'course', 'courseName', 'courseTitle', 'className'),
 		_Room: firstText(row, 'room', 'roomName', 'location'),
 		_Teacher: firstText(row, 'teacher', 'teacherName', 'staff', 'staffName'),
 		_Reason: humanReason(row),
-		_Note: firstText(row, 'note', 'comment')
+		_Note: ''
 	};
 }
 
@@ -212,7 +235,7 @@ function fromResponses(responses: StudentVueAttendanceResponses): Attendance {
 			: undefined);
 
 	const entries = new Map<string, { daily: JsonRecord[]; periods: JsonRecord[] }>();
-	const add = (row: JsonRecord, kind: 'daily' | 'period') => {
+	const add = (row: JsonRecord, kind: 'daily' | 'periods') => {
 		const date = dateFrom(row);
 		if (!date || isFuture(date)) return;
 		const entry = entries.get(date) ?? { daily: [], periods: [] };
@@ -221,9 +244,9 @@ function fromResponses(responses: StudentVueAttendanceResponses): Attendance {
 	};
 
 	for (const row of current.daily) add(row, 'daily');
-	for (const row of current.periods) add(row, 'period');
+	for (const row of current.periods) add(row, 'periods');
 	for (const row of past?.daily ?? []) add(row, 'daily');
-	for (const row of past?.periods ?? []) add(row, 'period');
+	for (const row of past?.periods ?? []) add(row, 'periods');
 
 	const absences: Absence[] = [...entries].map(([date, entry]) => {
 		const daily = entry.daily[0] ?? {};
@@ -241,7 +264,7 @@ function fromResponses(responses: StudentVueAttendanceResponses): Attendance {
 			_ArrivalTime: firstText(daily, 'arrivalTime', 'arriveTime'),
 			_DepartureTime: firstText(daily, 'departureTime', 'departTime'),
 			_RotationDay: firstText(daily, 'rotationDay', 'dayRotation'),
-			_Note: firstText(daily, 'note', 'comment'),
+			_Note: humanNote(daily),
 			Periods: periodRows.map(mapDetailPeriod)
 		};
 
@@ -249,7 +272,7 @@ function fromResponses(responses: StudentVueAttendanceResponses): Attendance {
 			Periods: { Period: periods },
 			_AbsenceDate: date,
 			_Reason: reason,
-			_Note: firstText(daily, 'note', 'comment'),
+			_Note: humanNote(daily),
 			_DailyIconName: firstText(daily, 'iconName', 'attendanceIcon'),
 			_CodeAllDayReasonType: firstText(daily, 'reasonType', 'attendanceCode'),
 			_CodeAllDayDescription: reason || attendanceStatus(daily),
@@ -259,14 +282,14 @@ function fromResponses(responses: StudentVueAttendanceResponses): Attendance {
 
 	absences.sort(
 		(a, b) =>
-			Date.parse(b._AbsenceDate) - Date.parse(a._AbsenceDate) ||
-			b._AbsenceDate.localeCompare(a._AbsenceDate)
+			Date.parse(a._AbsenceDate) - Date.parse(b._AbsenceDate) ||
+			a._AbsenceDate.localeCompare(b._AbsenceDate)
 	);
 
 	return {
 		Absences: { Absence: absences },
 		_SchoolName:
-			absences.find((absence) => absence.Details?._SchoolName)?._SchoolName ?? '',
+			absences.find((absence) => absence.Details?._SchoolName)?.Details?._SchoolName ?? '',
 		_HistoryWarning: historyWarning
 	};
 }
@@ -282,7 +305,6 @@ export async function fetchStudentAttendance(
 	const historyUnavailable = /Attendance data not available for this school/i.test(
 		attendance._HistoryWarning ?? ''
 	);
-	if (!historyUnavailable) return attendance;
 
 	try {
 		const portalAttendance = await withSession(
@@ -310,9 +332,27 @@ export async function fetchStudentAttendance(
 			const additionalPeriods = (portalRecord.Periods.Period ?? []).filter(
 				(period) => !period._Number || !periodNumbers.has(period._Number)
 			);
+			const mobileDetailPeriods = mobileRecord.Details?.Periods ?? [];
+			const portalDetailPeriods = portalRecord.Details?.Periods ?? [];
+			const detailNumbers = new Set(
+				mobileDetailPeriods.map((period) => period._Number).filter(Boolean)
+			);
+			const additionalDetailPeriods = portalDetailPeriods.filter(
+				(period) => !period._Number || !detailNumbers.has(period._Number)
+			);
 			mergedByDate.set(portalRecord._AbsenceDate, {
 				...mobileRecord,
 				Periods: { Period: [...mobilePeriods, ...additionalPeriods] },
+				Details: mobileRecord.Details
+					? {
+						...mobileRecord.Details,
+						Periods: [...mobileDetailPeriods, ...additionalDetailPeriods],
+						_Note:
+							mobileRecord.Details._Note ||
+							portalRecord.Details?._Note ||
+							portalRecord._Note
+					}
+					: portalRecord.Details,
 				_Reason: mobileRecord._Reason || portalRecord._Reason,
 				_Note: mobileRecord._Note || portalRecord._Note,
 				_DailyIconName: mobileRecord._DailyIconName || portalRecord._DailyIconName,
@@ -325,24 +365,29 @@ export async function fetchStudentAttendance(
 		const merged = [...mergedByDate.values()];
 		merged.sort(
 			(a, b) =>
-				Date.parse(b._AbsenceDate) - Date.parse(a._AbsenceDate) ||
-				b._AbsenceDate.localeCompare(a._AbsenceDate)
+				Date.parse(a._AbsenceDate) - Date.parse(b._AbsenceDate) ||
+				a._AbsenceDate.localeCompare(b._AbsenceDate)
 		);
 
 		return {
 			...attendance,
 			Absences: { Absence: merged },
 			_SchoolName: attendance._SchoolName || portalAttendance._SchoolName,
-			_HistoryWarning:
-				portalAttendance._HistoryWarning ||
-				(portalRecords.length === 0 ? attendance._HistoryWarning : undefined)
+			_SchoolDays: portalAttendance._SchoolDays,
+			_SchoolDaysWarning: portalAttendance._SchoolDaysWarning,
+			_HistoryWarning: historyUnavailable
+				? portalAttendance._HistoryWarning ||
+					(portalRecords.length === 0 ? attendance._HistoryWarning : undefined)
+				: attendance._HistoryWarning
 		};
 	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
 		return {
 			...attendance,
-			_HistoryWarning: `${attendance._HistoryWarning}. Portal attendance fallback failed: ${
-				error instanceof Error ? error.message : String(error)
-			}`
+			_HistoryWarning: historyUnavailable
+				? `${attendance._HistoryWarning ?? 'Past attendance is unavailable.'}. Portal attendance fallback failed: ${message}`
+				: attendance._HistoryWarning,
+			_SchoolDaysWarning: `School calendar dates could not be loaded: ${message}`
 		};
 	}
 }

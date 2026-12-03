@@ -62,5 +62,7 @@ export function attendanceDayStatus(absence: Absence, periods: Period[]): Attend
 	if (status !== 'Unknown') return status;
 	if (periods.length > 0 && periods.every((period) => attendancePeriodStatus(period) === 'Not Scheduled'))
 		return 'Not Scheduled';
+	if (periods.length > 0 && periods.every((period) => attendancePeriodStatus(period) === 'Unknown'))
+		return 'Present';
 	return 'Unknown';
 }

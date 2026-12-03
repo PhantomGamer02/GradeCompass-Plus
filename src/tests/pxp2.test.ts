@@ -819,19 +819,32 @@ describe('attendance history fallback', () => {
 			{ fetch: stub }
 		);
 
-		expect(attendance.Absences.Absence?.map((record) => record._AbsenceDate)).toEqual([
-			'9/15/2025',
-			'9/17/2025'
-		]);
+		const attendanceDates = attendance.Absences.Absence?.map((record) => record._AbsenceDate) ?? [];
+		expect(attendanceDates).toContain('9/15/2025');
+		expect(attendanceDates).toContain('9/16/2025');
+		expect(attendanceDates).toContain('9/17/2025');
+		expect(attendanceDates.length).toBeGreaterThan(3);
+		expect(attendance.Absences.Absence?.[0]?._Note).toBe('Fixture day note');
+		expect(
+			attendance.Absences.Absence?.[0]?.Periods.Period?.some(
+				(period) => period._Reason === 'Fixture day note'
+			)
+		).toBe(false);
 		expect(attendance._HistoryWarning).toBeUndefined();
 
 		const requests = calls.filter((call) =>
 			call.url.includes('AttGetCalendarDay')
 		);
-		expect(requests).toHaveLength(2);
-		expect(JSON.parse(requests[0]?.body ?? '{}')).toEqual({ date: '9/15/2025' });
-		expect(requests[0]?.headers.get('AGU')).toBe('0');
-		expect(requests[0]?.headers.get('Referer')).toMatch(
+		expect(requests.length).toBeGreaterThan(3);
+	const firstKnownDateRequest = requests.find((request) =>
+		JSON.parse(request.body ?? '{}').date === '9/15/2025'
+	);
+	expect(JSON.parse(firstKnownDateRequest?.body ?? '{}')).toEqual({
+			agu: 0,
+			date: '9/15/2025'
+		});
+		expect(firstKnownDateRequest?.headers.get('AGU')).toBe('0');
+		expect(firstKnownDateRequest?.headers.get('Referer')).toMatch(
 			/PXP2_(Attendance|Calendar)\.aspx/
 		);
 	});

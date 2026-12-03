@@ -18,6 +18,8 @@ export interface Attendance {
 	_PeriodCount?: string;
 	_SchoolName: string;
 	_HistoryWarning?: string;
+	_SchoolDays?: string[];
+	_SchoolDaysWarning?: string;
 }
 
 export interface Absences {
@@ -49,6 +51,7 @@ export interface AttendanceDayDetails {
 
 export interface AttendanceDetailPeriod {
 	_Number: string;
+	_Name: string;
 	_Time: string;
 	_Course: string;
 	_Room: string;
@@ -65,6 +68,7 @@ export interface Period {
 	_Number: string;
 	_Name: string;
 	_Reason: string;
+	_Note?: string;
 	_Course: string;
 	_Staff: string;
 	_StaffEMail: string;

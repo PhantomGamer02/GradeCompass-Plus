@@ -523,6 +523,74 @@ export function parseAttendanceDates(html: string): string[] {
 	return dates;
 }
 
+/** Reads every calendar date, including days with no attendance event. */
+export function parseAttendanceCalendarDates(html: string): string[] {
+	const dates: string[] = [];
+	const seen = new Set<string>();
+
+	for (const match of html.matchAll(/data-date=["']([^"']+)["']/gi)) {
+		const date = normalizeDate(match[1]);
+		if (!date || seen.has(date)) continue;
+		seen.add(date);
+		dates.push(date);
+	}
+
+	return dates;
+}
+
+/** Reads the attendance grid rows, which some portals publish as a page global. */
+export function parseAttendanceRows(html: string): GridRow[] {
+	const isAttendanceRow = (row: GridRow) => {
+		const columns = Object.keys(row).map((key) => key.toLowerCase());
+		return (
+			columns.includes('date') &&
+			columns.some((key) => key === 'attalldayreason' || /^attperiods?_/.test(key))
+		);
+	};
+	const gridRows = parseGridRows(html, 'StudentAttendanceData', isAttendanceRow);
+	if (gridRows.length > 0) return gridRows.filter(isAttendanceRow);
+
+	const global = /(?:window\.)?StudentAttendanceData\s*=/g;
+	for (const match of html.matchAll(global)) {
+		const start = (match.index ?? 0) + match[0].length;
+		const opening = html.slice(start).search(/\S/);
+		if (opening < 0) continue;
+
+		const valueStart = start + opening;
+		const raw = extractBalanced(html, valueStart);
+		if (!raw) continue;
+
+		try {
+			const rows = findAttendanceRows(JSON.parse(raw), isAttendanceRow);
+			if (rows.length > 0) return rows;
+		} catch {
+			// A non-JSON assignment is not usable attendance data.
+		}
+	}
+
+	return [];
+}
+
+function findAttendanceRows(
+	value: unknown,
+	isAttendanceRow: (row: GridRow) => boolean,
+	depth = 0
+): GridRow[] {
+	if (depth > 5 || value === null || typeof value !== 'object') return [];
+	if (Array.isArray(value)) {
+		const rows = value.filter(
+			(row): row is GridRow =>
+				typeof row === 'object' && row !== null && !Array.isArray(row) && isAttendanceRow(row)
+		);
+		if (rows.length > 0) return rows;
+		return value.flatMap((entry) => findAttendanceRows(entry, isAttendanceRow, depth + 1));
+	}
+
+	return Object.values(value).flatMap((nested) =>
+		findAttendanceRows(nested, isAttendanceRow, depth + 1)
+	);
+}
+
 /** Formats a number the way the SOAP service did: no trailing zeros. */
 export function formatNumber(value: number | undefined): string {
 	if (value === undefined || !Number.isFinite(value)) return '';

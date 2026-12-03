@@ -11,6 +11,8 @@
 	import RecordLoadError from '$lib/components/RecordLoadError.svelte';
 	import RefreshIndicator from '$lib/components/RefreshIndicator.svelte';
 	import type { Absence, Period } from '$lib/types/Attendance';
+	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
+	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import { attendanceState, loadAttendance } from './attendance.svelte';
 
 	loadAttendance();
@@ -26,6 +28,12 @@
 		record?: AttendanceDay;
 	} | null;
 
+	type CalendarMonth = {
+		key: string;
+		label: string;
+		cells: CalendarCell[];
+	};
+
 	function parseAttendanceDate(value: string) {
 		const usDate = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
 		if (usDate)
@@ -33,7 +41,7 @@
 				Number(usDate[3]),
 				Number(usDate[1]) - 1,
 				Number(usDate[2])
-			);
+				);
 
 		const isoDate = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
 		if (isoDate)
@@ -56,7 +64,7 @@
 	}
 
 	function statusLabel(status: AttendanceStatus) {
-		return status === 'Unknown' ? 'Unclassified event' : status;
+		return status === 'Unknown' ? 'Unclassified Event' : status;
 	}
 
 	function statusMarker(status: AttendanceStatus) {
@@ -71,9 +79,17 @@
 				return 'T';
 			case 'Activity':
 				return 'A';
+			case 'Not Scheduled':
+				return '—';
 			default:
 				return '';
 		}
+	}
+
+	function cleanReason(value: string | undefined) {
+		if (!value?.trim()) return '';
+		const title = value.match(/['"]title['"]\s*:\s*['"]([^'"]*)['"]/i)?.[1];
+		return (title ?? value).trim();
 	}
 
 	const statusClasses: Record<AttendanceStatus, string> = {
@@ -110,7 +126,26 @@
 				(a, b) =>
 					parseAttendanceDate(b.record._AbsenceDate).getTime() -
 					parseAttendanceDate(a.record._AbsenceDate).getTime()
-			);
+				);
+	});
+
+	const listDays = $derived.by(() => {
+		const seenDates = new Set<string>();
+
+		return days.filter((day) => {
+			if (day.status === 'Present' || day.status === 'Not Scheduled') return false;
+			if (
+				!cleanReason(day.record._Reason || day.record._CodeAllDayDescription) &&
+				!day.periods.some((period) => Boolean(cleanReason(period._Reason)))
+			)
+				return false;
+
+			const date = parseAttendanceDate(day.record._AbsenceDate);
+			const key = isValidDate(date) ? dateKey(date) : day.record._AbsenceDate;
+			if (seenDates.has(key)) return false;
+			seenDates.add(key);
+			return true;
+		});
 	});
 
 	const periodNumbers = $derived(
@@ -123,7 +158,7 @@
 		].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
 	);
 
-	const calendarMonths = $derived.by(() => {
+	const calendarMonths = $derived.by((): CalendarMonth[] => {
 		const byDate = new Map(
 			days.map((day) => {
 				const date = parseAttendanceDate(day.record._AbsenceDate);
@@ -132,27 +167,29 @@
 		);
 		const today = new Date();
 		today.setHours(0, 0, 0, 0);
-		const earliest =
-			days.length > 0
-				? days.reduce((min, day) => {
-						const date = parseAttendanceDate(day.record._AbsenceDate);
-						return date < min ? date : min;
-					}, parseAttendanceDate(days[0]!.record._AbsenceDate))
-				: today;
-		const month = new Date(earliest.getFullYear(), earliest.getMonth(), 1);
-		const lastMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-		const months: { key: string; label: string; cells: CalendarCell[] }[] = [];
+		const schoolDays = (attendanceState.data?._SchoolDays ?? [])
+			.map(parseAttendanceDate)
+			.filter(isValidDate)
+			.sort((a, b) => a.getTime() - b.getTime());
+		// Use the imported school calendar when available. If the portal did not
+		// provide school-day dates, use September as a safe default.
+		const fallbackStartYear =
+			today.getMonth() >= 6 ? today.getFullYear() : today.getFullYear() - 1;
+		const firstSchoolDay = schoolDays[0];
+		const month = firstSchoolDay
+			? new Date(firstSchoolDay.getFullYear(), firstSchoolDay.getMonth(), 1)
+			: new Date(fallbackStartYear, 8, 1);
+		const schoolYearEndYear =
+			month.getMonth() >= 6 ? month.getFullYear() + 1 : month.getFullYear();
+		const lastMonth = new Date(schoolYearEndYear, 5, 1);
+		const months: CalendarMonth[] = [];
 
 		while (month <= lastMonth) {
 			const cells: CalendarCell[] = Array.from(
 				{ length: month.getDay() },
 				() => null
 			);
-			const lastDay =
-				month.getFullYear() === today.getFullYear() &&
-				month.getMonth() === today.getMonth()
-					? today.getDate()
-					: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+			const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
 
 			for (let day = 1; day <= lastDay; day++) {
 				const date = new Date(month.getFullYear(), month.getMonth(), day);
@@ -178,6 +215,18 @@
 
 	let viewMode = $state<'calendar' | 'list'>('calendar');
 	let showDetailedView = $state(true);
+	let carouselStartIndex = $state<number | undefined>(undefined);
+	const visibleStartIndex = $derived.by(() => {
+		const maxStart = Math.max(calendarMonths.length - 3, 0);
+		if (carouselStartIndex !== undefined) return Math.min(carouselStartIndex, maxStart);
+
+		const today = new Date();
+		const currentKey = `${today.getFullYear()}-${today.getMonth()}`;
+		const currentIndex = calendarMonths.findIndex((month) => month.key === currentKey);
+		const desiredStart = currentIndex >= 0 ? currentIndex - 1 : maxStart;
+		return Math.min(Math.max(desiredStart, 0), maxStart);
+	});
+	const visibleMonths = $derived(calendarMonths.slice(visibleStartIndex, visibleStartIndex + 3));
 	let selectedDate = $state('');
 	let selectedDateKey = $state('');
 	const selectedDay = $derived(
@@ -188,6 +237,35 @@
 		)
 	);
 	const selectedDetails = $derived(selectedDay?.record.Details);
+	const selectedPeriodRows = $derived.by(() => {
+		if (selectedDetails?.Periods?.length)
+			return selectedDetails.Periods.filter((period) => period._Number.trim());
+		if (selectedDay) {
+			return selectedDay.periods
+				.filter(
+					(period) =>
+						period._Number.trim() && attendancePeriodStatus(period) !== 'Not Scheduled'
+				)
+				.map((period) => ({
+					_Number: period._Number,
+					_Time: '',
+					_Course: period._Course,
+					_Room: '',
+					_Teacher: period._Staff,
+					_Reason: cleanReason(period._Reason),
+					_Note: '',
+				}));
+		}
+		return periodNumbers.map((number) => ({
+			_Number: number,
+			_Time: '',
+			_Course: '',
+			_Room: '',
+			_Teacher: '',
+			_Reason: '',
+			_Note: '',
+		}));
+	});
 
 	function selectCalendarDate(date: Date) {
 		selectedDate = `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`;
@@ -197,6 +275,11 @@
 	function closeCalendarDetails() {
 		selectedDate = '';
 		selectedDateKey = '';
+	}
+
+	function moveMonth(offset: number) {
+		const maxStart = Math.max(calendarMonths.length - 3, 0);
+		carouselStartIndex = Math.min(Math.max(visibleStartIndex + offset, 0), maxStart);
 	}
 </script>
 
@@ -221,21 +304,14 @@
 {#if attendanceState.data}
 	<div class="mx-2 mt-6 space-y-5 md:mx-4">
 		<header class="space-y-3">
-			<div>
-				<h1 class="text-2xl font-semibold">Days of Attendance</h1>
-				<p class="text-sm text-muted-foreground">
-					Attendance events shown here are returned by StudentVUE. Dates without
-					an event are not assumed to be present.
-				</p>
-			</div>
-			<div class="flex flex-wrap items-center justify-between gap-3">
+			<div class="flex flex-col items-center gap-4 py-4">
 				<div
-					class="inline-flex rounded-md border p-1"
+					class="inline-flex rounded-full border bg-muted/40 p-1 shadow-sm"
 					aria-label="Attendance view"
 				>
 					<button
 						type="button"
-						class={`rounded px-3 py-1.5 text-sm font-medium ${viewMode === 'calendar' ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`}
+						class={`rounded-full px-5 py-2 text-sm font-medium transition-colors ${viewMode === 'calendar' ? 'bg-primary text-primary-foreground shadow-sm' : 'hover:bg-accent'}`}
 						aria-pressed={viewMode === 'calendar'}
 						onclick={() => (viewMode = 'calendar')}
 					>
@@ -243,7 +319,7 @@
 					</button>
 					<button
 						type="button"
-						class={`rounded px-3 py-1.5 text-sm font-medium ${viewMode === 'list' ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`}
+						class={`rounded-full px-5 py-2 text-sm font-medium transition-colors ${viewMode === 'list' ? 'bg-primary text-primary-foreground shadow-sm' : 'hover:bg-accent'}`}
 						aria-pressed={viewMode === 'list'}
 						onclick={() => (viewMode = 'list')}
 					>
@@ -258,7 +334,7 @@
 						aria-pressed={showDetailedView}
 						onclick={() => (showDetailedView = !showDetailedView)}
 					>
-						{showDetailedView ? 'Hide detailed view' : 'Show detailed view'}
+						{showDetailedView ? 'Hide Detailed View' : 'Show Detailed View'}
 					</button>
 				{/if}
 			</div>
@@ -273,43 +349,64 @@
 
 		{#if viewMode === 'calendar'}
 			<section class="space-y-4" aria-label="Attendance calendar">
-				<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-					{#each calendarMonths as month (month.key)}
-						<div class="rounded-lg border bg-card p-4">
-							<h2 class="mb-3 font-medium">{month.label}</h2>
-							<div class="grid grid-cols-7 gap-1 text-center text-xs">
-								{#each ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as weekday, index (`${index}:${weekday}`)}
-									<span class="pb-1 font-medium text-muted-foreground"
-										>{weekday}</span
-									>
-								{/each}
-								{#each month.cells as cell, index (`${month.key}:${index}`)}
-									{#if cell}
-										{@const dateLabel = fullDateFormatter.format(cell.date)}
-										{@const status = cell.record?.status ?? 'Unknown'}
-										<button
-											type="button"
-											class={`relative flex aspect-square items-center justify-center rounded-md text-xs hover:ring-2 hover:ring-primary ${cell.date.getDay() === 0 || cell.date.getDay() === 6 ? 'bg-muted/70' : 'bg-muted/30'} ${selectedDateKey === dateKey(cell.date) ? 'ring-2 ring-primary' : ''}`}
-											aria-label={`${dateLabel}${cell.record ? `: ${statusLabel(status)}` : ''}. Open attendance details.`}
-											title={`${dateLabel}${cell.record ? `: ${statusLabel(status)}` : ''}`}
-											onclick={() => selectCalendarDate(cell.date)}
-										>
-											{cell.date.getDate()}
-											{#if cell.record}
-												<span
-													class={`absolute bottom-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[9px] font-semibold ${statusClasses[status]}`}
-												>
-													{statusMarker(status) || '?'}
-												</span>
-											{/if}
-										</button>
-									{:else}
-										<span aria-hidden="true"></span>
-									{/if}
-								{/each}
+				<div class="relative px-7 sm:px-9">
+					<button
+						type="button"
+						class="absolute left-0 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full border bg-background shadow-md transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+						disabled={visibleStartIndex === 0}
+						aria-label="Show previous month"
+						onclick={() => moveMonth(-1)}
+					>
+						<ChevronLeftIcon class="size-5" />
+					</button>
+						<div class={`grid gap-4 ${visibleMonths.length === 1 ? 'md:grid-cols-1' : visibleMonths.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
+							{#each visibleMonths as month (`${month.key}`)}
+								<div class="min-w-0">
+									<div class="rounded-lg border bg-card p-4">
+										<h2 class="mb-3 font-medium">{month.label}</h2>
+										<div class="grid grid-cols-7 gap-1 text-center text-xs">
+											{#each ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as weekday, index (`${index}:${weekday}`)}
+												<span class="pb-1 font-medium text-muted-foreground">{weekday}</span>
+											{/each}
+											{#each month.cells as cell, index (`${month.key}:${index}`)}
+												{#if cell}
+													{@const dateLabel = fullDateFormatter.format(cell.date)}
+															{@const isWeekend = cell.date.getDay() === 0 || cell.date.getDay() === 6}
+															{@const status = cell.record?.status ?? (isWeekend ? 'Not Scheduled' : 'Present')}
+															{@const isNonScheduled = status === 'Not Scheduled'}
+													<button
+														type="button"
+																class={`relative flex aspect-square items-center justify-center rounded-md text-xs ${isNonScheduled ? 'cursor-not-allowed bg-muted/70 opacity-60' : 'bg-muted/30 hover:ring-2 hover:ring-primary'} ${selectedDateKey === dateKey(cell.date) ? 'ring-2 ring-primary' : ''}`}
+																disabled={isNonScheduled}
+																aria-label={`${dateLabel}${status !== 'Present' ? `: ${statusLabel(status)}` : ''}${isNonScheduled ? '' : '. Open attendance details.'}`}
+																title={`${dateLabel}${status !== 'Present' ? `: ${statusLabel(status)}` : ''}`}
+																onclick={() => !isNonScheduled && selectCalendarDate(cell.date)}
+													>
+														{cell.date.getDate()}
+																{#if status !== 'Present'}
+															<span class={`absolute bottom-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[9px] font-semibold ${statusClasses[status]}`}>
+																		{statusMarker(status)}
+															</span>
+														{/if}
+													</button>
+												{:else}
+													<span aria-hidden="true"></span>
+												{/if}
+											{/each}
+										</div>
+									</div>
 							</div>
-						</div>
-					{/each}
+						{/each}
+					</div>
+					<button
+						type="button"
+						class="absolute right-0 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full border bg-background shadow-md transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+						disabled={visibleStartIndex >= Math.max(calendarMonths.length - 3, 0)}
+						aria-label="Show next month"
+						onclick={() => moveMonth(1)}
+					>
+						<ChevronRightIcon class="size-5" />
+					</button>
 				</div>
 
 				<div
@@ -321,14 +418,21 @@
 							<span
 								class={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-semibold ${statusClasses[status]}`}
 							>
-								{statusMarker(status) || '?'}
+															{statusMarker(status)}
 							</span>
 							{statusLabel(status)}
 						</span>
 					{/each}
 					<span class="inline-flex items-center gap-2">
+						<span
+							class={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-semibold ${statusClasses['Not Scheduled']}`}
+						>—</span
+						>
+						Not Scheduled
+					</span>
+					<span class="inline-flex items-center gap-2">
 						<span class="h-4 w-4 rounded-sm bg-muted/50"></span>
-						No event reported
+						No Event Reported
 					</span>
 				</div>
 			</section>
@@ -361,7 +465,7 @@
 					</div>
 
 					<dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-						{#each [['Date', selectedDetails?._Date || selectedDate], ['Reason', selectedDetails?._Reason || selectedDay?.record._Reason], ['Arrival time', selectedDetails?._ArrivalTime], ['Departure time', selectedDetails?._DepartureTime], ['Rotation day', selectedDetails?._RotationDay], ['Note', selectedDetails?._Note || selectedDay?.record._Note]] as [label, value] (label)}
+						{#each [['Date', selectedDetails?._Date || selectedDate], ['Reason', cleanReason(selectedDetails?._Reason || selectedDay?.record._Reason)], ['Arrival time', selectedDetails?._ArrivalTime], ['Departure time', selectedDetails?._DepartureTime], ['Rotation Day', selectedDetails?._RotationDay], ['Note', selectedDetails?._Note || selectedDay?.record._Note]] as [label, value] (label)}
 							{#if value}
 								<div class="rounded-md bg-muted/40 p-3">
 									<dt class="text-xs font-medium text-muted-foreground">
@@ -388,11 +492,10 @@
 										<th class="border-b px-3 py-2">Room</th>
 										<th class="border-b px-3 py-2">Teacher</th>
 										<th class="border-b px-3 py-2">Reason</th>
-										<th class="border-b px-3 py-2">Note</th>
 									</tr>
 								</thead>
 								<tbody>
-									{#each selectedDetails?.Periods ?? [] as period, index (`${period._Number}:${index}`)}
+											{#each selectedPeriodRows as period, index (`${period._Number}:${index}`)}
 										<tr class="odd:bg-card even:bg-muted/30">
 											<td class="border-b px-3 py-2">{period._Number}</td>
 											<td class="whitespace-nowrap border-b px-3 py-2">
@@ -401,13 +504,12 @@
 											<td class="border-b px-3 py-2">{period._Course}</td>
 											<td class="border-b px-3 py-2">{period._Room}</td>
 											<td class="border-b px-3 py-2">{period._Teacher}</td>
-											<td class="border-b px-3 py-2">{period._Reason}</td>
-											<td class="border-b px-3 py-2">{period._Note}</td>
+																		<td class="border-b px-3 py-2">{cleanReason(period._Reason)}</td>
 										</tr>
 									{:else}
 										<tr>
 											<td
-												colspan="7"
+																												colspan="6"
 												class="px-3 py-4 text-center text-muted-foreground"
 											>
 												StudentVUE returned no period details for this event.
@@ -420,7 +522,7 @@
 					{/if}
 				</section>
 			{/if}
-		{:else if days.length === 0}
+		{:else if listDays.length === 0}
 			<p class="rounded-md border p-4 text-sm text-muted-foreground">
 				StudentVUE returned no attendance events for this date range.
 			</p>
@@ -432,18 +534,15 @@
 							<tr>
 								<th class="border-b px-3 py-2">Date</th>
 								<th class="border-b px-3 py-2">Day</th>
-								<th class="border-b px-3 py-2">All day</th>
+								<th class="border-b px-3 py-2">Reason</th>
+								<th class="border-b px-3 py-2">Note</th>
 								{#if showDetailedView}
-									{#each periodNumbers as number (number)}
-										<th class="border-b px-3 py-2 text-center"
-											>Period {number}</th
-										>
-									{/each}
+									<th class="border-b px-3 py-2">Periods</th>
 								{/if}
 							</tr>
 						</thead>
 						<tbody>
-							{#each days as day, index (`${index}:${day.record._AbsenceDate}`)}
+							{#each listDays as day, index (`${index}:${day.record._AbsenceDate}`)}
 								<tr class="odd:bg-card even:bg-muted/30">
 									<td class="whitespace-nowrap border-b px-3 py-2">
 										{formatDate(day.record._AbsenceDate)}
@@ -456,28 +555,29 @@
 										</span>
 									</td>
 									<td class="border-b px-3 py-2">
-										{day.record._Reason || day.record._CodeAllDayDescription}
+										{cleanReason(day.record._Reason || day.record._CodeAllDayDescription)}
+									</td>
+									<td class="border-b px-3 py-2">
+										{cleanReason(day.record._Note)}
 									</td>
 									{#if showDetailedView}
-										{#each periodNumbers as number (number)}
-											{@const period = day.periods.find(
-												(item) => item._Number === number
-											)}
-											<td class="border-b px-3 py-2 text-center">
-												{#if period}
-													<span
-														class={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${statusClasses[attendancePeriodStatus(period)]}`}
-														title={period._Course
-															? removeCourseType(period._Course)
-															: undefined}
-													>
-														{attendancePeriodStatus(period)}
-													</span>
-												{:else}
-													<span class="text-muted-foreground">—</span>
-												{/if}
-											</td>
-										{/each}
+										<td class="border-b px-3 py-2">
+											<div class="flex flex-wrap gap-2">
+								{#each day.periods.filter((period) => period._Number.trim() && attendancePeriodStatus(period) !== 'Not Scheduled') as period, periodIndex (`${period._Number}:${periodIndex}`)}
+													{@const periodStatus = attendancePeriodStatus(period)}
+													{@const periodReason = cleanReason(period._Reason)}
+													{@const periodLabel = periodReason || periodStatus}
+													{#if periodLabel !== 'Unknown'}
+														<span
+															class={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${statusClasses[periodStatus]}`}
+															title={period._Course ? removeCourseType(period._Course) : undefined}
+														>
+															{period._Number}: {periodLabel}
+														</span>
+													{/if}
+												{/each}
+											</div>
+										</td>
 									{/if}
 								</tr>
 							{/each}
