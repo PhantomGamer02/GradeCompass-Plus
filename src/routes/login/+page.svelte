@@ -7,12 +7,10 @@
 	import LoadingBanner from '$lib/components/LoadingBanner.svelte';
 	import * as Alert from '$lib/components/ui/alert';
 	import { Button } from '$lib/components/ui/button';
-	import { Checkbox } from '$lib/components/ui/checkbox';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import * as Field from '$lib/components/ui/field';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
-	import { ensureDemoClosed, openDemo } from '$lib/demo/demo.svelte';
 	import { StudentAccount } from '$lib/synergy';
 	import AlertCircleIcon from '@lucide/svelte/icons/alert-circle';
 	import InfoIcon from '@lucide/svelte/icons/info';
@@ -42,9 +40,6 @@
 		const loginAccount = new StudentAccount(domain, username, password);
 
 		try {
-			// A demo left running would otherwise keep mocking every request.
-			await ensureDemoClosed();
-
 			await loginAccount.checkLogin();
 		} catch (error) {
 			loggingIn = false;
@@ -109,11 +104,6 @@
 
 				<h1 class="text-xl font-bold">Log in to {brand}</h1>
 
-				<Field.Description>
-					Just looking around? <button class="cursor-pointer underline" onclick={openDemo}>
-						Open the demo
-					</button>
-				</Field.Description>
 			</div>
 
 			<div class="relative">
@@ -188,20 +178,6 @@
 							</form>
 						</Dialog.Content>
 					</Dialog.Root>
-
-					<Field.Field orientation="horizontal" class="items-center">
-						<Checkbox name="disclaimer" id="disclaimer" required />
-
-						<Field.Label for="disclaimer" class="text-tertiary-foreground text-xs">
-							I understand that this is an independent, unofficial site, run by an individual and
-							not affiliated with or endorsed by my school district, by Edupoint Educational Systems
-							LLC, or by the developers of the {brand} project it is built from. I understand my login
-							is relayed through this site's server, as described on the
-							<a href="/privacy" class="underline">privacy page</a>. Use of StudentVUE is subject to
-							Edupoint Educational Systems LLC's terms of service, and I am responsible for ensuring
-							my use complies with those terms.
-						</Field.Label>
-					</Field.Field>
 
 					<Field.Field>
 						<Button type="submit" class="w-full">

@@ -20,7 +20,6 @@ import type {
 	AttendanceDetailPeriod,
 	Period
 } from '$lib/types/Attendance';
-import type { CourseHistory, CourseHistoryCourse } from '$lib/types/CourseHistory';
 import type { Documents, StudentDocumentData } from '$lib/types/Documents';
 import type { InboxItemListingsMessageXML, MailData } from '$lib/types/MailData';
 import type { StudentInfo } from '$lib/types/StudentInfo';
@@ -143,12 +142,6 @@ export const MODULE_PAGES = {
 		looksRight: (html: string) =>
 			/attendance-root|calendar-sm|att-icon|data-date=/i.test(html) ||
 			/PXP2_Attendance\.js|PXP2_ReportAbsence\.js/i.test(html)
-	},
-	courseHistory: {
-		match: [/PXP2_CourseHistory\.aspx/i],
-		defaults: ['/PXP2_CourseHistory.aspx?AGU=0'],
-		looksRight: (html: string) =>
-			/CourseHistory|MarkName|SchoolYear|PXP2_CourseHistory\.js/i.test(html)
 	},
 	studentInfo: {
 		// Some districts publish demographics as "My Account" instead.
@@ -1374,66 +1367,3 @@ const mailComposeDefaults = {
 	| '_PersonGU'
 >;
 
-/* ------------------------------------------------------------------ *
- * Course history
- * ------------------------------------------------------------------ */
-
-/**
- * Past years' final marks.
- *
- * This is the only prior-year surface the portal offers. The gradebook focuses
- * the current term and nothing else, so once a year rolls over its assignments
- * are gone from the portal entirely — the old SOAP API served them, which is
- * why the original app could show last year over the summer and this cannot.
- */
-export async function fetchCourseHistory(
-	session: PortalSession,
-	context: PortalContext
-): Promise<CourseHistory> {
-	const { html } = await resolveModulePage(session, context, 'courseHistory');
-
-	const { rows, source } = await gridRows(
-		session,
-		context,
-		html,
-		'CourseHistoryGrid',
-		(row) =>
-			field(row, 'CourseTitle', 'Course', 'CourseName') !== undefined ||
-			field(row, 'Mark', 'MarkName', 'Grade') !== undefined,
-		/course|history|mark/i
-	);
-
-	if (source === 'none') throw unreadable('course history', rows);
-
-	// Group by whatever the portal labels its terms with; districts differ on
-	// whether that is a school year, a term name, or both.
-	const terms = new Map<string, CourseHistoryCourse[]>();
-
-	for (const row of rows) {
-		const name = text(row, 'CourseTitle', 'Course', 'CourseName', 'CourseID');
-		const mark = text(row, 'Mark', 'MarkName', 'Grade', 'FinalMark');
-
-		if (!name && !mark) continue;
-
-		const year = text(row, 'SchoolYear', 'Year', 'OrgYear') ?? '';
-		const term = text(row, 'TermName', 'Term', 'GradePeriod', 'MarkPeriod') ?? '';
-
-		const label = [year, term].filter(Boolean).join(' · ') || 'Course history';
-
-		terms.set(label, [
-			...(terms.get(label) ?? []),
-			{
-				name: name ?? '',
-				mark: mark ?? '',
-				period: text(row, 'Period', 'PeriodNumber'),
-				percent: text(row, 'Percent', 'Percentage', 'Score'),
-				credit: text(row, 'Credit', 'CreditEarned', 'Credits'),
-				school: text(row, 'School', 'SchoolName')
-			}
-		]);
-	}
-
-	return {
-		terms: [...terms].map(([name, courses]) => ({ name, courses }))
-	};
-}

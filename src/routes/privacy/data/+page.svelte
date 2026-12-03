@@ -15,7 +15,6 @@
 		{ what: 'Your grades and assignments', how: 'Half an hour' },
 		{ what: 'Attendance and mail', how: 'An hour' },
 		{ what: 'Documents', how: 'A day' },
-		{ what: 'Course history', how: 'A week' },
 		{ what: 'Your name, photo, and student ID', how: 'A month' },
 		{ what: 'Which assignments you have already looked at', how: 'Until you sign out' }
 	];

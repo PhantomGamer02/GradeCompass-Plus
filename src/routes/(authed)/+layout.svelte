@@ -1,19 +1,17 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
 	import { LocalStorageKey } from '$lib';
 	import { acc, loadStudentAccount } from '$lib/account.svelte';
 	import { brand } from '$lib/brand';
 	import BoundaryFailure from '$lib/components/BoundaryFailure.svelte';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { Spinner } from '$lib/components/ui/spinner';
-	import { demoState } from '$lib/demo/demo.svelte';
 	import AppSidebar from './AppSidebar.svelte';
 
 	let { children } = $props();
 
-	if (browser && !acc.studentAccount && !demoState.enabled) {
+	if (browser && !acc.studentAccount) {
 		if (localStorage.getItem(LocalStorageKey.token) !== null) {
 			loadStudentAccount();
 		} else {
@@ -36,9 +34,6 @@
 					<img src="/favicon.svg" class="size-6" alt={brand} />
 					<span>
 						{brand}
-						{#if demoState.enabled}
-							<span class="text-muted-foreground">Demo</span>
-						{/if}
 					</span>
 				</a>
 			</header>
@@ -59,15 +54,6 @@
 				</svelte:boundary>
 			</div>
 
-			{#if page.url.pathname !== '/feedback'}
-				<div class="mt-auto w-full text-xs">
-					<div class="text-muted-foreground mx-auto w-fit p-4 pb-0">
-						<a href="/feedback" class="text-tertiary-foreground">Report an issue</a> •
-						<a href="/feedback" class="text-tertiary-foreground">Suggest a feature</a> •
-						<a href="/feedback" class="text-tertiary-foreground">Provide feedback</a>
-					</div>
-				</div>
-			{/if}
 		</Sidebar.Inset>
 	</Sidebar.Provider>
 

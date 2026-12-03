@@ -45,8 +45,7 @@
 				Try <button onclick={reset} class="underline">refreshing</button> the page. If that doesn't
 				help, <button onclick={clearCachedData} class="underline">clear saved data</button> and
 				reload, or <button onclick={signOut} class="underline">sign out</button>. If the problem
-				persists, see
-				<a href="/feedback" class="underline" data-sveltekit-reload>reporting a problem</a>.
+				persists, contact whoever manages this site.
 			</p>
 
 			<button class="text-muted-foreground text-xs underline" onclick={toggleViewError}>

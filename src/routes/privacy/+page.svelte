@@ -22,7 +22,7 @@
 				<p>
 					This site is an independently operated build of
 					<a href={upstreamLink} target="_blank" rel="noreferrer" class="underline">
-						the open-source {brand} project
+						the open-source GradeCompass project
 					</a>. It is run by an individual, not by that project's developers, not by your school
 					district, and not by Edupoint. Nothing here is official, and no one involved with
 					StudentVUE has reviewed or approved it.
@@ -37,7 +37,7 @@
 				<p class="text-secondary-foreground">Why there is a server at all</p>
 
 				<p>
-					The original {brand} sent your username and password from your own device straight to your district's
+					The original GradeCompass sent your username and password from your own device straight to your district's
 					student portal, and no request touched an intermediate server. In July 2026 Edupoint retired
 					the mobile service that made this possible. The replacement that still works, your district's
 					web portal, authenticates with session cookies and does not permit browsers to call it from
@@ -54,7 +54,7 @@
 				</p>
 
 				<p>
-					This is a real reduction in privacy compared to how {brand} originally worked, and it is not
+					This is a real reduction in privacy compared to how GradeCompass originally worked, and it is not
 					something that can be engineered around. It is stated plainly here so you can decide whether
 					you are comfortable with it.
 				</p>

@@ -15,7 +15,6 @@
  */
 
 import type { Attendance } from '$lib/types/Attendance';
-import type { CourseHistory } from '$lib/types/CourseHistory';
 import type { Documents } from '$lib/types/Documents';
 import type { MailData } from '$lib/types/MailData';
 import type { StudentInfo } from '$lib/types/StudentInfo';
@@ -125,13 +124,6 @@ export class StudentAccount {
 		});
 
 		return gradebook;
-	}
-
-	/** Past years' final marks; the portal's only prior-year surface. */
-	async courseHistory(): Promise<CourseHistory> {
-		const { courseHistory } = await this.request<{ courseHistory: CourseHistory }>('coursehistory');
-
-		return courseHistory;
 	}
 
 	async attendance(): Promise<Attendance> {

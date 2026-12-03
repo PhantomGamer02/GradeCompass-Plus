@@ -49,7 +49,6 @@ The relay is stateless: there are no accounts and no database, credentials are n
 | Documents                                          | Read from the page's inline grid. Note the page carries several `dataSource` arrays — a category dropdown sits before the document table — so the table is matched by its columns (`DocumentUploadDate`, `DocumentTitle`, `DocumentCategory`), not by position. Some districts omit a document id column, in which case the page's own row links supply it.                                                                                                                                      |
 | Attendance                                         | Uses StudentVUE's mobile JSON API (`AttemptLogin`, `GetStudentAttendanceList`, and `GetStudentPastAttendanceData`) for current records. If the past-history method reports that attendance is unavailable for the school, it falls back to the PXP2 attendance calendar and fetches only dates StudentVUE marks with an event. It does not infer a Present status or invent missing reasons. |
 | Mail                                               | Not on the PXP2 page at all. `PXP2_Messages.aspx` carries no data; the inbox comes from `POST /st_api/ST.Messaging/GetMessages?PORTAL=3` (`Result.data`), with `GetFolders` supplying the inbox's `folderId`. That listing has no message bodies — each is a separate `GetMessage` call keyed by **`messagePersonId`**, not `messageId`. `markAsRead` is always sent as false so reading mail here never changes StudentVUE. The inbox is capped at 15 messages because of the per-message cost. |
-| Course history                                     | Past years' final marks from `PXP2_CourseHistory.aspx`, shown as its own view. This is the **only** prior-year surface the portal offers — once a year rolls over, the gradebook focuses the current term only and its assignments are gone. The old SOAP API served them, which is why the original app could show last year over the summer and this cannot.                                                                                                                                   |
 
 A district with a module switched off still answers its page with **HTTP 200 and the site shell**, so status is not evidence the page is the right one. The web-page readers declare a `looksRight` check and pass over pages that fail it; attendance uses the StudentVUE mobile JSON API first, with the PXP2 calendar as a fallback for the school's unavailable past-history endpoint.
 
@@ -63,10 +62,6 @@ To correct the column names for a district, log in and use **Student Info → De
 ## Developing
 
 Make sure to have [Bun](https://bun.sh) installed, then run `bun install` to install dependencies.
-
-### Demo mode
-
-The demo serves a fixture dataset by intercepting the `/api/pxp2/*` routes with [MSW](https://mswjs.io), so no request leaves the browser. Open it from the landing page or the login page — it needs no credentials and no configuration.
 
 ### Dev Server
 
@@ -99,9 +94,8 @@ them. Two things this build already had to correct, and which any further fork m
 - `src/app.html` carried the upstream project's Cloudflare Insights beacon, which reported this
   site's traffic to an account belonging to someone else while `/privacy` promised no such thing. It
   has been removed. Do not add a third-party beacon without documenting it on that page.
-- `src/lib/brand.ts` pointed `contactEmail` and `repoLink` at the upstream project, so the Feedback
-  page sent this build's users to its developers. Both are now unset, and every surface that used
-  them says so rather than linking somewhere that is not this deployment's to link to.
+- `src/lib/brand.ts` pointed `contactEmail` and `repoLink` at the upstream project. Both are now
+  unset, so this build does not send users to an unrelated deployment's contact channels.
 
 `LICENSE.txt` keeps the original copyright notice. The MIT licence requires retaining it, and it
 credits the authors of the code this is built from; it is not a claim about who runs this site.

@@ -1,9 +1,3 @@
-import { browser } from '$app/environment';
-import {
-	clearStaleDemoFlag,
-	isDemoSession,
-	warnOnUnhandledPortalRequest
-} from '$lib/demo/demo.svelte';
 import type { ClientInit } from '@sveltejs/kit';
 import { writable, type Writable } from 'svelte/store';
 
@@ -29,15 +23,3 @@ export const init: ClientInit = () => {
 	});
 };
 
-// A flag left over from an earlier demo would otherwise mock a real session.
-if (browser) clearStaleDemoFlag();
-
-// https://github.com/mswjs/examples/blob/main/examples/with-svelte/src/hooks.client.ts
-if (browser && isDemoSession()) {
-	const { worker } = await import('$lib/demo/browser');
-
-	// @ts-ignore
-	window.demoMsw = worker;
-
-	await worker.start({ onUnhandledRequest: warnOnUnhandledPortalRequest });
-}

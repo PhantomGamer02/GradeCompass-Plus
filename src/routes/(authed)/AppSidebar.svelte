@@ -7,18 +7,15 @@
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { Spinner } from '$lib/components/ui/spinner';
-	import { closeDemo, demoState } from '$lib/demo/demo.svelte';
 	import { initializeGradebookCatalog } from '$lib/grades/catalog.svelte';
 	import { getActiveGradebook } from '$lib/grades/gradebook';
 	import AppWindowMacIcon from '@lucide/svelte/icons/app-window-mac';
-	import BellIcon from '@lucide/svelte/icons/bell';
+	import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days';
 	import CircleUserIcon from '@lucide/svelte/icons/circle-user';
 	import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
 	import FolderOpenIcon from '@lucide/svelte/icons/folder-open';
-	import HistoryIcon from '@lucide/svelte/icons/history';
 	import InboxIcon from '@lucide/svelte/icons/inbox';
 	import LogOutIcon from '@lucide/svelte/icons/log-out';
-	import MessageSquareWarningIcon from '@lucide/svelte/icons/message-square-warning';
 	import MoonIcon from '@lucide/svelte/icons/moon';
 	import NotebookTextIcon from '@lucide/svelte/icons/notebook-text';
 	import SunIcon from '@lucide/svelte/icons/sun';
@@ -49,35 +46,25 @@
 		},
 		header: [
 			{
-				title: 'Attendance',
-				url: '/attendance',
-				icon: BellIcon
+			title: 'Mail',
+			url: '/mail',
+			icon: InboxIcon
 			},
 			{
-				title: 'Course History',
-				url: '/coursehistory',
-				icon: HistoryIcon
-			},
-			{
-				title: 'Documents',
-				url: '/documents',
-				icon: FolderOpenIcon
-			},
-			{
-				title: 'Mail',
-				url: '/mail',
-				icon: InboxIcon
+			title: 'Attendance',
+			url: '/attendance',
+			icon: CalendarDaysIcon
 			}
 		],
+		documents: {
+			title: 'Documents',
+			url: '/documents',
+			icon: FolderOpenIcon
+		},
 		pwaPrompt: {
 			title: 'Install Web App',
 			onclick: installWebApp,
 			icon: AppWindowMacIcon
-		},
-		feedback: {
-			title: 'Feedback',
-			url: '/feedback',
-			icon: MessageSquareWarningIcon
 		},
 		user: {
 			title: studentInfoState.data?.FormattedName ?? 'Student Info',
@@ -89,11 +76,6 @@
 			onclick: logOut,
 			icon: LogOutIcon
 		},
-		exitDemo: {
-			title: 'Exit Demo',
-			onclick: closeDemo,
-			icon: LogOutIcon
-		}
 	};
 
 	onMount(() => {
@@ -136,9 +118,6 @@
 				<img src="/favicon.svg" class="size-6" alt={brand} />
 				<span class="ml-2 text-lg font-bold tracking-tight">
 					{brand}
-					{#if demoState.enabled}
-						<span class="text-muted-foreground">Demo</span>
-					{/if}
 				</span>
 			</div>
 		</Sidebar.MenuItem>
@@ -146,6 +125,10 @@
 
 	<Sidebar.Content>
 		<Sidebar.Menu>
+			{#each data.header as item (item.title)}
+				{@render menuItem(item)}
+			{/each}
+
 			<Sidebar.MenuItem>
 				<Sidebar.MenuButton class="h-10 text-base">
 					{#snippet child({ props })}
@@ -186,9 +169,7 @@
 				</svelte:boundary>
 			</Sidebar.MenuItem>
 
-			{#each data.header as item (item.title)}
-				{@render menuItem(item)}
-			{/each}
+			{@render menuItem(data.documents)}
 		</Sidebar.Menu>
 
 		<Sidebar.MenuItem class="mx-2 mt-auto">
@@ -209,8 +190,6 @@
 					{@render menuItem(data.pwaPrompt)}
 				</div>
 			{/if}
-
-			{@render menuItem(data.feedback)}
 
 			<Sidebar.MenuItem>
 				<Sidebar.MenuButton class="h-10 text-base">
@@ -236,12 +215,10 @@
 										{mode.current === 'light' ? 'Dark Mode' : 'Light Mode'}
 									</DropdownMenu.Item>
 
-									{#if !demoState.enabled}
-										<DropdownMenu.Item onclick={data.logOut.onclick} class="h-9">
-											<data.logOut.icon />
-											{data.logOut.title}
-										</DropdownMenu.Item>
-									{/if}
+					<DropdownMenu.Item onclick={data.logOut.onclick} class="h-9">
+						<data.logOut.icon />
+						{data.logOut.title}
+					</DropdownMenu.Item>
 								</DropdownMenu.Content>
 							</DropdownMenu.Root>
 						</div>
@@ -249,17 +226,6 @@
 				</Sidebar.MenuButton>
 			</Sidebar.MenuItem>
 
-			{#if demoState.enabled}
-				<Sidebar.MenuItem>
-					<Sidebar.MenuButton class="text-muted-foreground h-10 text-base">
-						{#snippet child({ props })}
-							<button onclick={data.exitDemo.onclick} {...props}>
-								<data.exitDemo.icon /> <span>{data.exitDemo.title}</span>
-							</button>
-						{/snippet}
-					</Sidebar.MenuButton>
-				</Sidebar.MenuItem>
-			{/if}
 		</Sidebar.Menu>
 	</Sidebar.Footer>
 </Sidebar.Root>

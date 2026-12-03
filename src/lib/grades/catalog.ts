@@ -32,8 +32,7 @@ export function getGradebookCatalogFromLocalStorage() {
 
 	const cache: GradebookCatalogLocalStorageCache = JSON.parse(cacheStr);
 
-	// Grades cached under another account (most often the demo) must never be
-	// shown to this one.
+	// Grades cached under another account must never be shown to this one.
 	if (cache.owner !== cacheOwner() || cache.version !== CACHE_VERSION) {
 		localStorage.removeItem(LocalStorageKey.gradebook);
 		return undefined;

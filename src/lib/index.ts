@@ -69,8 +69,6 @@ export enum LocalStorageKey {
 	documents = 'documents',
 	mailData = 'mailData',
 	studentInfo = 'studentInfo',
-	courseHistory = 'courseHistory',
-	demo = 'demo'
 }
 
 export interface RecordState<T> {
@@ -103,9 +101,8 @@ export const CACHE_VERSION = 11;
 /**
  * Identifies whose data a cache entry holds.
  *
- * Cached records outlive a session, and the demo signs in as its own account,
- * so without this a demo run would leave its documents and mail on screen after
- * a real login — and a failed refresh would leave them there indefinitely.
+ * Cached records outlive a session, so a cached record from another account
+ * must never be shown after a login or failed refresh.
  */
 export const cacheOwner = (): string | undefined => {
 	const account = acc.studentAccount;
@@ -136,8 +133,8 @@ export const loadRecord = async <T>(
 			const cache: LocalStorageCache<T> = JSON.parse(cacheStr);
 
 			if (cache.owner !== owner || cache.version !== CACHE_VERSION) {
-				// Another account's data (most often the demo), or written by a
-				// version that read the portal differently. Never show it.
+				// Another account's data, or written by a version that read the
+				// portal differently. Never show it.
 				localStorage.removeItem(localStorageKey);
 			} else {
 				recordState.data = cache.data;

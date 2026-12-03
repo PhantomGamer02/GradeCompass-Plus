@@ -12,9 +12,6 @@
 	"/api/pxp2/attendance": [
 		"src/routes/api/pxp2/attendance/+server.ts"
 	],
-	"/api/pxp2/coursehistory": [
-		"src/routes/api/pxp2/coursehistory/+server.ts"
-	],
 	"/api/pxp2/diagnose": [
 		"src/routes/api/pxp2/diagnose/+server.ts"
 	],
@@ -39,16 +36,10 @@
 	"/(authed)/attendance": [
 		"src/routes/+layout.server.ts"
 	],
-	"/(authed)/coursehistory": [
-		"src/routes/+layout.server.ts"
-	],
 	"/(authed)/documents": [
 		"src/routes/+layout.server.ts"
 	],
 	"/(authed)/documents/document": [
-		"src/routes/+layout.server.ts"
-	],
-	"/(authed)/feedback": [
 		"src/routes/+layout.server.ts"
 	],
 	"/(authed)/grades": [

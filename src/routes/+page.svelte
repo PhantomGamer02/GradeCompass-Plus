@@ -6,16 +6,14 @@
 	import { brand, disclaimer, repoLink } from '$lib/brand';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
-	import { demoState, openDemo } from '$lib/demo/demo.svelte';
 	import BellDotIcon from '@lucide/svelte/icons/bell-dot';
 	import CalculatorIcon from '@lucide/svelte/icons/calculator';
 	import ChartLineIcon from '@lucide/svelte/icons/chart-line';
 	import FolderLockIcon from '@lucide/svelte/icons/folder-lock';
 	import GithubIcon from '@lucide/svelte/icons/github';
 	import LogInIcon from '@lucide/svelte/icons/log-in';
-	import PlayIcon from '@lucide/svelte/icons/play';
 
-	if (browser && localStorage.getItem(LocalStorageKey.token) !== null && !demoState.enabled) {
+	if (browser && localStorage.getItem(LocalStorageKey.token) !== null) {
 		if (!acc.studentAccount) loadStudentAccount();
 
 		void goto('/grades');
@@ -75,10 +73,6 @@
 						<Button size="lg" href="/login" class="flex-1">
 							<LogInIcon /> Log in
 						</Button>
-
-						<Button size="lg" variant="card" class="flex-1" onclick={openDemo}>
-							<PlayIcon /> Try demo
-						</Button>
 					</Card.Footer>
 				</Card.Root>
 
@@ -86,26 +80,24 @@
 					<Button href={repoLink} target="_blank" rel="noreferrer" variant="outline">
 						<GithubIcon class="h-5 w-5" /> Source code
 					</Button>
-				{:else}
-					<p class="text-muted-foreground text-xs">Source code will be published later.</p>
 				{/if}
 			</main>
 
 			<div
 				class="border-primary-foreground xs:rotate-x-1 max-w-4xl flex-1 overflow-hidden rounded-xl border-2 shadow-sm xl:max-w-4xl xl:-translate-x-6 xl:scale-90 xl:rotate-x-1 xl:-rotate-y-5 xl:shadow-lg"
 			>
-				{#snippet demoImage(dark: boolean)}
+				{#snippet coverImage(dark: boolean)}
 					<img
 						src="/demo_{dark ? 'dark' : 'light'}.webp"
 						class={dark ? 'hidden dark:block' : 'dark:hidden'}
 						width="2268"
 						height="1620"
-						alt="GradeCompass class page demonstrating hypothetical mode"
+						alt="GradeCompass class page"
 					/>
 				{/snippet}
 
-				{@render demoImage(false)}
-				{@render demoImage(true)}
+				{@render coverImage(false)}
+				{@render coverImage(true)}
 			</div>
 		</div>
 

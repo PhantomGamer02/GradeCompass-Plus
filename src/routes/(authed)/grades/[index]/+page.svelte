@@ -6,7 +6,6 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Checkbox } from '$lib/components/ui/checkbox';
 	import { Label } from '$lib/components/ui/label';
-	import { demoState } from '$lib/demo/demo.svelte';
 	import {
 		calculateAssignmentGPCs,
 		calculateAssignmentGPCsFromCategories,
@@ -308,7 +307,7 @@
 			/>
 			<Label
 				for="hypothetical-mode"
-				class={demoState.enabled && !triedHypotheticalMode
+				class={!triedHypotheticalMode
 					? 'animate-underline-in font-bold underline decoration-transparent decoration-2 underline-offset-3'
 					: ''}
 			>

@@ -11,7 +11,7 @@ type OutputDataShape<T> = MaybeWithVoid<Omit<App.PageData, RequiredKeys<T>> & Pa
 type EnsureDefined<T> = T extends null | undefined ? {} : T;
 type OptionalUnion<U extends Record<string, any>, A extends keyof U = U extends U ? keyof U : never> = U extends unknown ? { [P in Exclude<A, keyof U>]?: never } & U : never;
 export type Snapshot<T = any> = Kit.Snapshot<T>;
-type LayoutRouteId = RouteId | "/(authed)/attendance" | "/(authed)/coursehistory" | "/(authed)/grades" | "/(authed)/grades/[index]" | "/(authed)/grades/data" | "/(authed)/mail" | "/(authed)/mail/attachment" | "/(authed)/studentinfo" | "/(authed)/feedback" | "/(authed)/documents" | "/(authed)/documents/document"
+type LayoutRouteId = RouteId | "/(authed)/attendance" | "/(authed)/grades" | "/(authed)/grades/[index]" | "/(authed)/grades/data" | "/(authed)/mail" | "/(authed)/mail/attachment" | "/(authed)/studentinfo" | "/(authed)/documents" | "/(authed)/documents/document"
 type LayoutParams = RouteParams & { index?: string }
 type LayoutParentData = EnsureDefined<import('../$types.js').LayoutData>;
 
