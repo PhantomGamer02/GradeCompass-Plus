@@ -100,7 +100,7 @@
 	<main class="flex grow items-center justify-center">
 		<form onsubmit={login} class="m-4 flex w-full max-w-md flex-col gap-4">
 			<div class="mb-4 flex flex-col items-center gap-2">
-				<img src="/favicon.svg" class="h-8 w-8" alt={brand} />
+					<img src="/logo.png" class="h-8 w-8" alt={brand} />
 
 				<h1 class="text-xl font-bold">Log in to {brand}</h1>
 

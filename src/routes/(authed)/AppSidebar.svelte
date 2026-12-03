@@ -115,7 +115,7 @@
 	<Sidebar.Header>
 		<Sidebar.MenuItem>
 			<div class="m-2 flex flex-row items-center">
-				<img src="/favicon.svg" class="size-6" alt={brand} />
+				<img src="/logo.png" class="size-6" alt={brand} />
 				<span class="ml-2 text-lg font-bold tracking-tight">
 					{brand}
 				</span>

@@ -60,7 +60,7 @@
 				<Card.Root class="xs:shadow-lg max-w-sm xl:shadow-sm">
 					<Card.Header>
 						<Card.Title class="mx-auto flex items-center gap-2 text-2xl font-bold tracking-tight">
-							<img src="/favicon.svg" class="h-8 w-8" alt="{brand} icon" />
+							<img src="/logo.png" class="h-8 w-8" alt="{brand} icon" />
 							{brand}
 						</Card.Title>
 					</Card.Header>

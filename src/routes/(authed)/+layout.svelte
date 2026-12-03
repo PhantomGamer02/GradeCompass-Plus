@@ -31,7 +31,7 @@
 					href="/grades"
 					class="mr-auto ml-1 flex items-center gap-2 text-xl font-semibold tracking-tight whitespace-nowrap"
 				>
-					<img src="/favicon.svg" class="size-6" alt={brand} />
+					<img src="/logo.png" class="size-6" alt={brand} />
 					<span>
 						{brand}
 					</span>
