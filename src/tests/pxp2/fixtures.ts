@@ -212,7 +212,6 @@ $('#InboxGrid').dxDataGrid(${JSON.stringify({
 </script>
 </body></html>`;
 
-/** The attendance calendar: only days with an event carry an icon. */
 export const ATTENDANCE_PAGE_HTML = `<!DOCTYPE html><html><body>
 <div id="attendance-root"><table class="calendar-sm"><tbody><tr>
   <td class="day" data-date="9/15/2025"><span class="inner">15</span><i class="fa att-icon" data-type="ABS"></i></td>
@@ -221,17 +220,6 @@ export const ATTENDANCE_PAGE_HTML = `<!DOCTYPE html><html><body>
 </tr></tbody></table></div>
 </body></html>`;
 
-/**
- * The attendance page before a term starts: the module is clearly present —
- * its own scripts are loaded — but there is no calendar to render yet.
- */
-export const ATTENDANCE_PAGE_PRE_TERM_HTML = `<!DOCTYPE html><html><body>
-<div id="attendance-root"></div>
-<script src="/js/PXP/PXP2_Attendance.js"></script>
-<script src="/js/PXP/PXP2_ReportAbsence.js"></script>
-</body></html>`;
-
-/** `AttGetCalendarDay` nests rows under school and term. */
 export const CALENDAR_DAY_RESPONSE = {
 	d: {
 		Error: null,
@@ -239,15 +227,17 @@ export const CALENDAR_DAY_RESPONSE = {
 			PeriodDailySummary: {
 				Schools: [
 					{
+						SchoolName: 'North High School',
 						Terms: [
 							{
+								TermName: 'Semester 1',
 								Rows: [
 									{
 										Period: '3',
 										Course: 'Chemistry & Lab',
 										Teacher: 'Dana Brooks',
-										Reason: 'Absent',
-										Note: ''
+										AttendanceStatus: 'Excused',
+										ReasonDescription: 'Illness'
 									}
 								]
 							}
@@ -292,7 +282,12 @@ export const CLASS_LIST_RESPONSE = {
 
 /** Rebuilds a grid cell the way the portal does: JSON inside a JSON string. */
 const cell = (value: string) =>
-	JSON.stringify({ href: 'javascript:', hrefAttributes: 'data-focus={}', value, dataType: 'Link' });
+	JSON.stringify({
+		href: 'javascript:',
+		hrefAttributes: 'data-focus={}',
+		value,
+		dataType: 'Link'
+	});
 
 interface GridRowSpec {
 	gradeBookId: string;
@@ -568,7 +563,13 @@ export const HISTORY_CLASS_DATA: ClassData = {
 	students: [{ id: 4242, name: 'Alex Rivera', calculatedMark: 'B', percentage: 85 }],
 	measureTypes: [{ id: 9, name: 'Writing', weight: 0 }],
 	measureTypeGrades: [
-		{ measureTypeId: 9, measureTypeWeight: 0, points: 17, pointsPossible: 20, calculatedMark: 'B' }
+		{
+			measureTypeId: 9,
+			measureTypeWeight: 0,
+			points: 17,
+			pointsPossible: 20,
+			calculatedMark: 'B'
+		}
 	],
 	classGrades: [{ points: 17, pointsPossible: 20, calculatedMark: 'B' }],
 	assignments: [

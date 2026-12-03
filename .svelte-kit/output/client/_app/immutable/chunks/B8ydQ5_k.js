@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./C3PaXHfi.js","./B2TgMaNH.js"])))=>i.map(i=>d[i]);
+import{c as a,i as o,_ as r,w as n}from"./CQgcM21T.js";import{w as s}from"./Bf35LT5l.js";const i=s({}),p=()=>{addEventListener("beforeinstallprompt",e=>{const t=e;t.preventDefault(),i.set({prompt:t.prompt.bind(t)})})};a();if(o()){const{worker:e}=await r(async()=>{const{worker:t}=await import("./C3PaXHfi.js");return{worker:t}},__vite__mapDeps([0,1]),import.meta.url);window.demoMsw=e,await e.start({onUnhandledRequest:n})}export{i as a,p as i};

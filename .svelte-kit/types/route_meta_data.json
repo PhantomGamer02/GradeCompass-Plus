@@ -1,0 +1,86 @@
+{
+	"/(authed)": [
+		"src/routes/+layout.server.ts"
+	],
+	"/": [
+		"src/routes/+layout.server.ts",
+		"src/routes/+layout.server.ts"
+	],
+	"/api/pxp2/attachment": [
+		"src/routes/api/pxp2/attachment/+server.ts"
+	],
+	"/api/pxp2/attendance": [
+		"src/routes/api/pxp2/attendance/+server.ts"
+	],
+	"/api/pxp2/coursehistory": [
+		"src/routes/api/pxp2/coursehistory/+server.ts"
+	],
+	"/api/pxp2/diagnose": [
+		"src/routes/api/pxp2/diagnose/+server.ts"
+	],
+	"/api/pxp2/documents": [
+		"src/routes/api/pxp2/documents/+server.ts"
+	],
+	"/api/pxp2/document": [
+		"src/routes/api/pxp2/document/+server.ts"
+	],
+	"/api/pxp2/gradebook": [
+		"src/routes/api/pxp2/gradebook/+server.ts"
+	],
+	"/api/pxp2/login": [
+		"src/routes/api/pxp2/login/+server.ts"
+	],
+	"/api/pxp2/mail": [
+		"src/routes/api/pxp2/mail/+server.ts"
+	],
+	"/api/pxp2/studentinfo": [
+		"src/routes/api/pxp2/studentinfo/+server.ts"
+	],
+	"/(authed)/attendance": [
+		"src/routes/+layout.server.ts"
+	],
+	"/(authed)/coursehistory": [
+		"src/routes/+layout.server.ts"
+	],
+	"/(authed)/documents": [
+		"src/routes/+layout.server.ts"
+	],
+	"/(authed)/documents/document": [
+		"src/routes/+layout.server.ts"
+	],
+	"/(authed)/feedback": [
+		"src/routes/+layout.server.ts"
+	],
+	"/(authed)/grades": [
+		"src/routes/+layout.server.ts",
+		"src/routes/+layout.server.ts"
+	],
+	"/(authed)/grades/data": [
+		"src/routes/+layout.server.ts"
+	],
+	"/(authed)/grades/[index]": [
+		"src/routes/(authed)/grades/[index]/+page.server.ts",
+		"src/routes/+layout.server.ts"
+	],
+	"/login": [
+		"src/routes/+layout.server.ts"
+	],
+	"/(authed)/mail": [
+		"src/routes/+layout.server.ts"
+	],
+	"/(authed)/mail/attachment": [
+		"src/routes/+layout.server.ts"
+	],
+	"/migrate/import": [
+		"src/routes/+layout.server.ts"
+	],
+	"/privacy": [
+		"src/routes/+layout.server.ts"
+	],
+	"/privacy/data": [
+		"src/routes/+layout.server.ts"
+	],
+	"/(authed)/studentinfo": [
+		"src/routes/+layout.server.ts"
+	]
+}

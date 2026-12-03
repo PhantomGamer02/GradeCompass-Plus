@@ -1,0 +1,1 @@
+import{e as t,r as o}from"./DZiW8Xxx.js";import{p as i,q as p,u as l,a as n}from"./Bf35LT5l.js";import{c}from"./CTUBjWfK.js";import{L as m}from"./DfdQyhv_.js";function _(e,s){i(s,!0);let r=o(s,["$$slots","$$events","$$legacy","class"]);{let a=l(()=>c("size-4 animate-spin",s.class));m(e,t({role:"status","aria-label":"Loading",get class(){return p(a)}},()=>r))}n()}export{_ as S};

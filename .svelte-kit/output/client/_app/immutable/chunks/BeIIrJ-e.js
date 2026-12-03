@@ -1,0 +1,1 @@
+import{B as a}from"./Bf35LT5l.js";import{a as s,l as e,L as n}from"./CZw-AnjC.js";const c=a({loaded:!1}),f=async(o=!1)=>{const{studentAccount:t}=s;t&&await e(c,()=>t.studentInfo(),n.studentInfo,1e3*60*60*24*30,o)};export{f as l,c as s};

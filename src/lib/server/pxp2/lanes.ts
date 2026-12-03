@@ -3,8 +3,8 @@
  *
  * - **Student info** comes from `PXP_Get_StudentSummary`, the same
  *   RTCommunication call the portal makes on every page load.
- * - **Attendance, documents and mail** live on pages that, unlike the gradebook,
- *   do not embed their rows. They declare a `PXPRemoteDataStore` and fetch from
+ * - **Documents and mail** live on pages that, unlike the gradebook, do not
+ *   embed their rows. They declare a `PXPRemoteDataStore` and fetch from
  *   `DXDataGridRequest` after the page loads, so reading their HTML alone finds
  *   nothing at all — these readers follow that call instead.
  *
@@ -19,7 +19,12 @@ import type { CourseHistory, CourseHistoryCourse } from '$lib/types/CourseHistor
 import type { Documents, StudentDocumentData } from '$lib/types/Documents';
 import type { InboxItemListingsMessageXML, MailData } from '$lib/types/MailData';
 import type { StudentInfo } from '$lib/types/StudentInfo';
-import { PortalError, looksLikeLoginPage, type PortalSession } from './client';
+import {
+	PortalAuthError,
+	PortalError,
+	looksLikeLoginPage,
+	type PortalSession
+} from './client';
 import type { PortalContext } from './gradebook';
 import { decodeEntities, stripTags } from './html';
 import {
@@ -211,9 +216,7 @@ export async function resolveModulePage(
 	throw new PortalError(
 		served
 			? `Your district does not publish ${module} to StudentVUE.`
-			: `Your district's portal did not serve a ${module} page. ${
-					lastError instanceof Error ? lastError.message : ''
-				}`.trim(),
+			: `Your district's portal did not serve a ${module} page. ${lastError instanceof Error ? lastError.message : ''}`.trim(),
 		404
 	);
 }
@@ -390,107 +393,119 @@ export async function fetchStudentInfo(
 }
 
 /* ------------------------------------------------------------------ *
- * Attendance
+ * Attendance fallback
  * ------------------------------------------------------------------ */
 
-const periodEntry = (row: GridRow, schoolName: string): Period => ({
-	_Number: text(row, 'Period', 'PeriodNumber', 'periodNumber') ?? '',
-	_Name: text(row, 'Reason', 'AttendanceReason', 'ReasonType', 'Name') ?? '',
-	_Reason: text(row, 'Note', 'ReasonDescription', 'Description') ?? '',
-	_Course: text(row, 'Course', 'CourseTitle', 'ClassName') ?? '',
-	_Staff: text(row, 'Teacher', 'Staff', 'TeacherName') ?? '',
-	_StaffEMail: '',
-	_IconName: '',
-	_SchoolName: schoolName,
-	_StaffGU: '',
-	_OrgYearGU: ''
-});
-
-/** Cap on days fetched, so a full year of absences cannot stall a request. */
+const ATT_CALENDAR_DAY = '/service/PXP2Communication.asmx/AttGetCalendarDay';
 const MAX_ATTENDANCE_DAYS = 60;
 
-const ATT_CALENDAR_DAY = '/service/PXP2Communication.asmx/AttGetCalendarDay';
-
-interface CalendarDay {
-	PeriodDailySummary?: {
-		Schools?: { Terms?: { Rows?: GridRow[] }[] }[];
+interface CalendarDayResponse {
+	d?: {
+		Error?: { Message?: string } | string | null;
+		Data?: {
+			PeriodDailySummary?: {
+				Schools?: { Terms?: { Rows?: GridRow[] }[] }[];
+			};
+		};
 	};
 }
 
-/** One day's per-period detail, which is where the actual records live. */
+function attendancePeriod(row: GridRow, schoolName: string): Period {
+	return {
+		_Number: text(row, 'Period', 'PeriodNumber', 'periodNumber', 'PeriodNum') ?? '',
+		_Name:
+			text(
+				row,
+				'AttendanceStatus',
+				'Status',
+				'AttendanceReason',
+				'Reason',
+				'ReasonType',
+				'Name'
+			) ?? '',
+		_Reason: text(row, 'ReasonDescription', 'Description', 'Note', 'Comment') ?? '',
+		_Course: text(row, 'Course', 'CourseTitle', 'ClassName') ?? '',
+		_Staff: text(row, 'Teacher', 'Staff', 'TeacherName') ?? '',
+		_StaffEMail: '',
+		_IconName: text(row, 'IconName', 'AttendanceIcon', 'Icon') ?? '',
+		_SchoolName: schoolName,
+		_StaffGU: '',
+		_OrgYearGU: ''
+	};
+}
+
 async function fetchCalendarDay(
 	session: PortalSession,
 	context: PortalContext,
-	date: string
+	date: string,
+	refererPath: string
 ): Promise<GridRow[]> {
-	const response = await session.postJson<{ d?: { Data?: CalendarDay; Error?: unknown } }>(
+	const referer = new URL(refererPath, session.origin);
+	if (!referer.searchParams.has('AGU')) referer.searchParams.set('AGU', context.agu);
+
+	const response = await session.postJson<CalendarDayResponse>(
 		ATT_CALENDAR_DAY,
-		{ agu: context.agu, date }
+		{ date },
+		{ AGU: context.agu, Referer: referer.toString() }
 	);
+	if (!response.d)
+		throw new PortalError('The portal returned an unexpected attendance response.');
 
-	const schools = response.d?.Data?.PeriodDailySummary?.Schools ?? [];
+	if (response.d.Error) {
+		const error = response.d.Error;
+		const message = typeof error === 'string' ? error : error.Message;
+		throw new PortalError(message || 'The portal could not load attendance for this date.');
+	}
 
-	return schools.flatMap((school) => (school.Terms ?? []).flatMap((term) => term.Rows ?? []));
+	const schools = response.d.Data?.PeriodDailySummary?.Schools;
+	if (!schools)
+		throw new PortalError('The portal returned no attendance details for this date.');
+
+	return schools.flatMap((school) =>
+		(school.Terms ?? []).flatMap((term) => term.Rows ?? [])
+	);
 }
 
-/**
- * Attendance, assembled the way the portal's own page does it.
- *
- * The page renders a calendar and nothing else; each marked day's records are
- * fetched on demand from `AttGetCalendarDay`. There is no bulk endpoint, so
- * this walks the marked days.
- */
-export async function fetchAttendance(
+/** Reads historical event details from the portal when the mobile API omits them. */
+export async function fetchPortalAttendance(
 	session: PortalSession,
 	context: PortalContext
 ): Promise<Attendance> {
-	const { html } = await resolveModulePage(session, context, 'attendance');
-
+	const { html, path } = await resolveModulePage(session, context, 'attendance');
 	const schoolName = context.school?.SchoolName ?? '';
-
 	const dates = parseAttendanceDates(html).slice(0, MAX_ATTENDANCE_DAYS);
-
-	// No marked days is a clean record, and before a term starts the page has no
-	// calendar at all — neither is a failure worth surfacing as one.
-
 	const absences: Absence[] = [];
+	const warnings: string[] = [];
 
 	for (const date of dates) {
-		let rows: GridRow[] = [];
-
 		try {
-			rows = await fetchCalendarDay(session, context, date);
-		} catch {
-			continue;
+			const rows = await fetchCalendarDay(session, context, date, path);
+			if (rows.length === 0) continue;
+
+			absences.push({
+				Periods: { Period: rows.map((row) => attendancePeriod(row, schoolName)) },
+				_AbsenceDate: date,
+				_Reason: text(rows[0] ?? {}, 'DailyReason', 'AllDayReason', 'Reason') ?? '',
+				_Note: text(rows[0] ?? {}, 'Note', 'Comment') ?? '',
+				_DailyIconName: '',
+				_CodeAllDayReasonType: text(rows[0] ?? {}, 'CodeAllDayReasonType') ?? '',
+				_CodeAllDayDescription:
+					text(rows[0] ?? {}, 'CodeAllDayDescription') ?? ''
+			});
+		} catch (error) {
+			if (error instanceof PortalAuthError) throw error;
+			warnings.push(
+				`Could not load attendance for ${date}: ${
+					error instanceof Error ? error.message : String(error)
+				}`
+			);
 		}
-
-		if (rows.length === 0) continue;
-
-		absences.push({
-			Periods: { Period: rows.map((row) => periodEntry(row, schoolName)) },
-			_AbsenceDate: date,
-			_Reason: field(rows[0] ?? {}, 'Reason', 'DailyReason', 'AllDayReason') ?? '',
-			_Note: field(rows[0] ?? {}, 'Note', 'Comment') ?? '',
-			_DailyIconName: '',
-			_CodeAllDayReasonType: '',
-			_CodeAllDayDescription: ''
-		});
 	}
 
 	return {
 		Absences: { Absence: absences },
-		TotalExcused: { PeriodTotal: [] },
-		TotalTardies: { PeriodTotal: [] },
-		TotalUnexcused: { PeriodTotal: [] },
-		TotalActivities: { PeriodTotal: [] },
-		TotalUnexcusedTardies: { PeriodTotal: [] },
-		ConcurrentSchoolsLists: '',
-		...namespaces,
-		_Type: 'Period',
-		_StartPeriod: '0',
-		_EndPeriod: '0',
-		_PeriodCount: '0',
-		_SchoolName: schoolName
+		_SchoolName: schoolName,
+		_HistoryWarning: warnings.length > 0 ? warnings.join('; ') : undefined
 	};
 }
 
@@ -615,7 +630,10 @@ async function fetchLinkedFile(
 			404
 		);
 
-	return { base64, fileName: path.split('/').pop()?.split('?')[0] ?? identifier };
+	return {
+		base64,
+		fileName: path.split('/').pop()?.split('?')[0] ?? identifier
+	};
 }
 
 /** Marks a document row the page gave us no handle for. */
@@ -687,10 +705,10 @@ async function callStService<T>(
 	method: string,
 	params: Record<string, unknown> = {}
 ): Promise<T | undefined> {
-	const response = await session.postJson<{ Result?: T; Error?: { Message?: string } | string }>(
-		stApiPath(MESSAGING_SERVICE, method),
-		params
-	);
+	const response = await session.postJson<{
+		Result?: T;
+		Error?: { Message?: string } | string;
+	}>(stApiPath(MESSAGING_SERVICE, method), params);
 
 	const error = response.Error;
 	if (error) {
@@ -739,7 +757,9 @@ interface StMessage {
 
 /** Locates the inbox among the account's mail folders. */
 async function inboxFolder(session: PortalSession): Promise<StFolder | undefined> {
-	const folders = await callStService<StFolder[]>(session, 'GetFolders', { languageCode: 'en' });
+	const folders = await callStService<StFolder[]>(session, 'GetFolders', {
+		languageCode: 'en'
+	});
 
 	if (!Array.isArray(folders)) return undefined;
 
@@ -931,18 +951,17 @@ async function fetchMessageBody(
 export async function fetchMail(session: PortalSession, context: PortalContext): Promise<MailData> {
 	const folder = await inboxFolder(session);
 
-	const result = await callStService<{ data?: StMessage[]; totalCount?: number }>(
-		session,
-		'GetMessages',
-		{
-			folderType: folder?.folderType ?? 'Inbox',
-			folderId: folder?.folderId ?? 0,
-			languageCode: 'en',
-			showDeleted: false,
-			skip: 0,
-			take: MAX_MESSAGES
-		}
-	);
+	const result = await callStService<{
+		data?: StMessage[];
+		totalCount?: number;
+	}>(session, 'GetMessages', {
+		folderType: folder?.folderType ?? 'Inbox',
+		folderId: folder?.folderId ?? 0,
+		languageCode: 'en',
+		showDeleted: false,
+		skip: 0,
+		take: MAX_MESSAGES
+	});
 
 	const listing = result?.data;
 

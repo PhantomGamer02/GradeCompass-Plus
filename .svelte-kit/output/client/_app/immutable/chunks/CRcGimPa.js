@@ -1,0 +1,1 @@
+import{a7 as o,F as u,a8 as _,h as t,o as g,C as m,k as i,K as l,m as d,j as p}from"./Bf35LT5l.js";function E(n,r){let a=null,f=t;var s;if(t){a=p;for(var e=g(document.head);e!==null&&(e.nodeType!==m||e.data!==n);)e=i(e);if(e===null)l(!1);else{var y=i(e);e.remove(),d(y)}}t||(s=document.head.appendChild(o()));try{u(()=>r(s),_)}finally{f&&(l(!0),d(a))}}export{E as h};

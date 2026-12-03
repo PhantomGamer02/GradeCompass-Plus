@@ -1,0 +1,1 @@
+const o="GradeCompass Plus",s=`${o} is an independent, unofficial tool. This site is not affiliated with, operated by, or endorsed by your school district, by Edupoint Educational Systems LLC, or by the developers of the original GradeCompass project.`,e="https://github.com/PurelyAnecdotal/gradecompass";export{o as b,s as d,e as u};

@@ -98,7 +98,7 @@ export interface LocalStorageCache<T> {
  * reach anyone still holding bad data — and data bad enough to crash a page
  * keeps crashing it. Raising this discards every stored record.
  */
-export const CACHE_VERSION = 6;
+export const CACHE_VERSION = 11;
 
 /**
  * Identifies whose data a cache entry holds.

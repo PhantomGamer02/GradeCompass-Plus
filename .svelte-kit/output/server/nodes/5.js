@@ -1,0 +1,8 @@
+
+
+export const index = 5;
+let component_cache;
+export const component = async () => component_cache ??= (await import('../entries/pages/privacy/_page.svelte.js')).default;
+export const imports = ["_app/immutable/nodes/5.BcVx1P10.js","_app/immutable/chunks/DZiW8Xxx.js","_app/immutable/chunks/Bf35LT5l.js","_app/immutable/chunks/CxVmxkXO.js","_app/immutable/chunks/CRcGimPa.js","_app/immutable/chunks/BpdvLlnQ.js","_app/immutable/chunks/D6fjNcI9.js","_app/immutable/chunks/BTq992sV.js","_app/immutable/chunks/CTUBjWfK.js","_app/immutable/chunks/C7HOLyaO.js","_app/immutable/chunks/DtzUk3W6.js","_app/immutable/chunks/9UjorMOG.js","_app/immutable/chunks/rghzGTd8.js","_app/immutable/chunks/DKGB_BUS.js"];
+export const stylesheets = [];
+export const fonts = [];

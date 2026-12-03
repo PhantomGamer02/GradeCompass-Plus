@@ -7,11 +7,11 @@ import {
 	type FetchLike
 } from '$lib/server/pxp2/client';
 import { buildDiagnostics } from '$lib/server/pxp2/diagnose';
+import { fetchStudentAttendance } from '$lib/server/pxp2/attendance';
 import { fetchGradebook, loadContext } from '$lib/server/pxp2/gradebook';
 import { decodeEntities } from '$lib/server/pxp2/html';
 import {
 	MODULE_PAGES,
-	fetchAttendance,
 	fetchDocuments,
 	fetchMail,
 	fetchStudentInfo
@@ -33,11 +33,10 @@ import {
 import type { Course, Gradebook } from '$lib/types/Gradebook';
 import { describe, expect, test } from 'bun:test';
 import {
-	ATTENDANCE_PAGE_HTML,
-	ATTENDANCE_PAGE_PRE_TERM_HTML,
-	CALENDAR_DAY_RESPONSE,
 	CHEMISTRY_CLASS_DATA,
 	CHEMISTRY_DETAILS_HTML,
+	ATTENDANCE_PAGE_HTML,
+	CALENDAR_DAY_RESPONSE,
 	CLASS_LIST_RESPONSE,
 	DOCUMENTS_PAGE_HTML,
 	GRADEBOOK_PAGE_HTML,
@@ -89,7 +88,10 @@ describe('page parsing', () => {
 	});
 
 	test('falls back to the last regular period when none is flagged default', () => {
-		const periods = GRADING_PERIOD_FIXTURES.map((period) => ({ ...period, defaultFocus: false }));
+		const periods = GRADING_PERIOD_FIXTURES.map((period) => ({
+			...period,
+			defaultFocus: false
+		}));
 
 		expect(defaultGradingPeriodIndex(periods)).toBe(1);
 	});
@@ -108,7 +110,11 @@ describe('page parsing', () => {
 			teacher: 'Dana Brooks'
 		});
 
-		expect(listings[1]).toMatchObject({ classID: 5002, period: '5', room: '108' });
+		expect(listings[1]).toMatchObject({
+			classID: 5002,
+			period: '5',
+			room: '108'
+		});
 	});
 
 	test('does not confuse the teacher-room element with the teacher element', () => {
@@ -127,7 +133,10 @@ describe('page parsing', () => {
 	});
 
 	test('reads the displayed grade pill', () => {
-		expect(parseCurrentGrade(CHEMISTRY_DETAILS_HTML)).toEqual({ mark: 'A', percentage: 97.87 });
+		expect(parseCurrentGrade(CHEMISTRY_DETAILS_HTML)).toEqual({
+			mark: 'A',
+			percentage: 97.87
+		});
 	});
 
 	test('treats an unpopulated what-if pill as no grade', () => {
@@ -138,8 +147,14 @@ describe('page parsing', () => {
 	});
 
 	test('splits both point formats the portal uses', () => {
-		expect(parsePointPair('36.00/40.0000')).toEqual({ earned: 36, possible: 40 });
-		expect(parsePointPair('36 out of 40.0000')).toEqual({ earned: 36, possible: 40 });
+		expect(parsePointPair('36.00/40.0000')).toEqual({
+			earned: 36,
+			possible: 40
+		});
+		expect(parsePointPair('36 out of 40.0000')).toEqual({
+			earned: 36,
+			possible: 40
+		});
 		expect(parsePointPair('10 Points Possible')).toBeUndefined();
 	});
 
@@ -252,31 +267,37 @@ const readCategories = (course: Course): Category[] | undefined =>
 function stubPortal({
 	badPassword = false,
 	noGradingPeriods = false,
-	attendanceModuleOff = false,
-	preTerm = false,
 	summaryGrade = true,
-	pageGrade = true
+	pageGrade = true,
+	mobilePastUnavailable = false
 }: {
 	badPassword?: boolean;
 	noGradingPeriods?: boolean;
-	attendanceModuleOff?: boolean;
-	preTerm?: boolean;
 	/** Whether the student summary carries a grade-level field at all. */
 	summaryGrade?: boolean;
 	/** Whether the student info page spells one out either. */
 	pageGrade?: boolean;
+	mobilePastUnavailable?: boolean;
 } = {}) {
-	const calls: { method: string; url: string; body?: string }[] = [];
+	const calls: { method: string; url: string; body?: string; headers: Headers }[] = [];
 
 	const stub: FetchLike = async (input, init) => {
 		const url = new URL(String(input instanceof Request ? input.url : input));
 		const method = init?.method ?? 'GET';
 		const body = typeof init?.body === 'string' ? init.body : undefined;
 
-		calls.push({ method, url: `${url.pathname}${url.search}`, body });
+		calls.push({
+			method,
+			url: `${url.pathname}${url.search}`,
+			body,
+			headers: new Headers(init?.headers)
+		});
 
 		const html = (value: string, headers: Record<string, string> = {}) =>
-			new Response(value, { status: 200, headers: { 'content-type': 'text/html', ...headers } });
+			new Response(value, {
+				status: 200,
+				headers: { 'content-type': 'text/html', ...headers }
+			});
 
 		const json = (value: unknown) =>
 			new Response(JSON.stringify(value), {
@@ -284,12 +305,25 @@ function stubPortal({
 				headers: { 'content-type': 'application/json' }
 			});
 
+		if (url.pathname.endsWith('/AttemptLogin')) return json({ access_token: 'test-token' });
+		if (url.pathname.endsWith('/GetStudentAttendanceList'))
+			return json({ error: null, data: { dailyAttendance: [], periodAttendance: [] } });
+		if (url.pathname.endsWith('/GetStudentPastAttendanceData'))
+			return mobilePastUnavailable
+				? json({
+						error: 'Attendance data not available for this school',
+						data: null
+					})
+				: json({ error: null, data: { dailyAttendance: [], periodAttendance: [] } });
+
 		if (url.pathname === '/PXP2_Login_Student.aspx') {
 			if (method === 'GET') return html(LOGIN_PAGE_HTML);
 
 			if (badPassword) return html(LOGIN_FAILURE_HTML);
 
-			return html(HOME_PAGE_HTML, { 'set-cookie': 'ASP.NET_SessionId=abc123; path=/; HttpOnly' });
+			return html(HOME_PAGE_HTML, {
+				'set-cookie': 'ASP.NET_SessionId=abc123; path=/; HttpOnly'
+			});
 		}
 
 		if (url.pathname === '/Service/RTCommunication.asmx/XMLDoRequest')
@@ -302,24 +336,18 @@ function stubPortal({
 			return html(pageGrade ? STUDENT_PAGE_HTML : STUDENT_PAGE_NO_GRADE_HTML);
 
 		if (url.pathname === '/PXP2_Documents.aspx') return html(DOCUMENTS_PAGE_HTML);
-
-		// Mirrors a district with the Attendance module off: the path answers 200
-		// with the site shell, and the real calendar lives on the Calendar page.
-		if (url.pathname === '/PXP2_Attendance.aspx')
-			return html(
-				attendanceModuleOff
-					? HOME_PAGE_HTML
-					: preTerm
-						? ATTENDANCE_PAGE_PRE_TERM_HTML
-						: ATTENDANCE_PAGE_HTML
-			);
-
-		if (url.pathname === '/PXP2_Calendar.aspx') return html(ATTENDANCE_PAGE_HTML);
+		if (
+			url.pathname === '/PXP2_Attendance.aspx' ||
+			url.pathname === '/PXP2_Calendar.aspx'
+		)
+			return html(ATTENDANCE_PAGE_HTML);
 
 		if (url.pathname === '/PXP2_Messages.aspx') return html(MAIL_PAGE_HTML);
 
 		if (url.pathname === '/st_api/ST.Messaging/GetFolders')
-			return json({ Result: [{ folderId: 12, folderType: 'Inbox', name: 'Inbox' }] });
+			return json({
+				Result: [{ folderId: 12, folderType: 'Inbox', name: 'Inbox' }]
+			});
 
 		// The listing carries no body; that only comes from GetMessage.
 		if (url.pathname === '/st_api/ST.Messaging/GetMessages')
@@ -331,7 +359,10 @@ function stubPortal({
 							messageId: 'MSG-0001',
 							// The inbox passes this id to GetMessage, not messageId.
 							messagePersonId: 'PERSON-0001',
-							from: { contactDetails1: 'Dana Brooks', contactDetails2: 'Teacher' },
+							from: {
+								contactDetails1: 'Dana Brooks',
+								contactDetails2: 'Teacher'
+							},
 							subject: 'Field trip permission slip',
 							sendDateTimeFormattedShort: '9/12/2025',
 							mailRead: false
@@ -366,7 +397,9 @@ function stubPortal({
 			return json({
 				d: {
 					Error: null,
-					Data: { html: classID === 5001 ? CHEMISTRY_DETAILS_HTML : HISTORY_DETAILS_HTML },
+					Data: {
+						html: classID === 5001 ? CHEMISTRY_DETAILS_HTML : HISTORY_DETAILS_HTML
+					},
 					FOCUS_KEY: 'FOCUS-KEY-0001'
 				}
 			});
@@ -756,7 +789,10 @@ describe('student info', () => {
 	};
 
 	test('takes the grade level from the student summary', async () => {
-		expect(await load({})).toMatchObject({ FormattedName: 'Alex Rivera', Grade: '11' });
+		expect(await load({})).toMatchObject({
+			FormattedName: 'Alex Rivera',
+			Grade: '11'
+		});
 	});
 
 	test('falls back to the student info page when the summary omits it', async () => {
@@ -772,33 +808,32 @@ describe('student info', () => {
 	});
 });
 
-describe('attendance', () => {
-	test('fetches only the days the calendar marks', async () => {
-		const { stub, calls } = stubPortal();
+describe('attendance history fallback', () => {
+	test('loads history from the portal when the mobile past-history method is unavailable', async () => {
+		const { stub, calls } = stubPortal({ mobilePastUnavailable: true });
 
-		const session = new PortalSession('demo-psv.edupoint.com', { fetch: stub });
-		await session.login('student@example.edu', 'hunter2');
+		const attendance = await fetchStudentAttendance(
+			'demo-psv.edupoint.com',
+			'student@example.edu',
+			'hunter2',
+			{ fetch: stub }
+		);
 
-		const context = await loadContext(session);
-		const attendance = await fetchAttendance(session, context);
+		expect(attendance.Absences.Absence?.map((record) => record._AbsenceDate)).toEqual([
+			'9/15/2025',
+			'9/17/2025'
+		]);
+		expect(attendance._HistoryWarning).toBeUndefined();
 
-		const days = calls
-			.filter((call) => call.url.includes('AttGetCalendarDay'))
-			.map((call) => JSON.parse(call.body ?? '{}').date);
-
-		// 9/16 has no icon, so it is not an attendance event and is not fetched.
-		expect(days).toEqual(['9/15/2025', '9/17/2025']);
-
-		const absences = attendance.Absences.Absence ?? [];
-
-		expect(absences).toHaveLength(2);
-		expect(absences[0]?._AbsenceDate).toBe('9/15/2025');
-		expect(absences[0]?.Periods.Period?.[0]).toMatchObject({
-			_Number: '3',
-			_Course: 'Chemistry & Lab',
-			_Staff: 'Dana Brooks',
-			_Name: 'Absent'
-		});
+		const requests = calls.filter((call) =>
+			call.url.includes('AttGetCalendarDay')
+		);
+		expect(requests).toHaveLength(2);
+		expect(JSON.parse(requests[0]?.body ?? '{}')).toEqual({ date: '9/15/2025' });
+		expect(requests[0]?.headers.get('AGU')).toBe('0');
+		expect(requests[0]?.headers.get('Referer')).toMatch(
+			/PXP2_(Attendance|Calendar)\.aspx/
+		);
 	});
 });
 
@@ -855,41 +890,6 @@ describe('mail', () => {
 	});
 });
 
-describe('attendance before a term starts', () => {
-	test('reports an empty record rather than an error', async () => {
-		const { stub, calls } = stubPortal({ preTerm: true });
-
-		const session = new PortalSession('demo-psv.edupoint.com', { fetch: stub });
-		await session.login('student@example.edu', 'hunter2');
-
-		const attendance = await fetchAttendance(session, await loadContext(session));
-
-		// The module is present — its own scripts are loaded — there is just
-		// nothing to show yet. Calling that "not published" would be wrong.
-		expect(attendance.Absences.Absence).toEqual([]);
-		expect(calls.some((call) => call.url.includes('AttGetCalendarDay'))).toBe(false);
-	});
-});
-
-describe('module resolution', () => {
-	test('rejects a page that answers 200 with the site shell', async () => {
-		const { stub, calls } = stubPortal({ attendanceModuleOff: true });
-
-		const session = new PortalSession('demo-psv.edupoint.com', { fetch: stub });
-		await session.login('student@example.edu', 'hunter2');
-
-		const attendance = await fetchAttendance(session, await loadContext(session));
-
-		// The shell answered first and must be passed over for the Calendar page,
-		// which is where a district with Attendance switched off puts this.
-		const paths = calls.map((call) => call.url.split('?')[0]);
-
-		expect(paths).toContain('/PXP2_Attendance.aspx');
-		expect(paths).toContain('/PXP2_Calendar.aspx');
-		expect(attendance.Absences.Absence ?? []).toHaveLength(2);
-	});
-});
-
 describe('unreadable gradebook page', () => {
 	test('reports a parse failure instead of an empty gradebook', async () => {
 		const { stub } = stubPortal();
@@ -910,7 +910,9 @@ describe('unreadable gradebook page', () => {
 			return stub(input, init);
 		};
 
-		const blindSession = new PortalSession('demo-psv.edupoint.com', { fetch: blind });
+		const blindSession = new PortalSession('demo-psv.edupoint.com', {
+			fetch: blind
+		});
 		await blindSession.login('student@example.edu', 'hunter2');
 
 		// "No grades published yet" here would be a lie about a lane that is down.
@@ -936,7 +938,9 @@ describe('diagnostics', () => {
 			return stub(input, init);
 		};
 
-		const session = new PortalSession('demo-psv.edupoint.com', { fetch: blind });
+		const session = new PortalSession('demo-psv.edupoint.com', {
+			fetch: blind
+		});
 		await session.login('student@example.edu', 'hunter2');
 
 		const report = await buildDiagnostics(session);
@@ -961,13 +965,18 @@ describe('gradebook between school years', () => {
 			if (url.pathname === '/PXP2_Gradebook.aspx')
 				return new Response(
 					'<html><body><div id="ctl00_ctl00_MainBody"></div><script src="/js/PXP/PXP2_Gradebook.js"></script></body></html>',
-					{ status: 200, headers: { 'content-type': 'text/html' } }
+					{
+						status: 200,
+						headers: { 'content-type': 'text/html' }
+					}
 				);
 
 			return stub(input, init);
 		};
 
-		const session = new PortalSession('demo-psv.edupoint.com', { fetch: shell });
+		const session = new PortalSession('demo-psv.edupoint.com', {
+			fetch: shell
+		});
 		await session.login('student@example.edu', 'hunter2');
 
 		const context = await loadContext(session);

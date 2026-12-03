@@ -383,37 +383,6 @@ export function parseCellHref(value: unknown): string | undefined {
 }
 
 /**
- * Dates the attendance calendar marks as having an attendance event.
- *
- * The attendance page ships a month grid whose cells carry `data-date`, and
- * only the days with something to report also carry an attendance icon. The
- * page holds no records itself — clicking a marked day is what fetches them —
- * so these dates are the list of days worth asking about.
- */
-export function parseAttendanceDates(html: string): string[] {
-	const cells = [...html.matchAll(/data-date=["']([^"']+)["']/gi)];
-
-	const dates: string[] = [];
-	const seen = new Set<string>();
-
-	for (const [position, cell] of cells.entries()) {
-		const start = cell.index ?? 0;
-		const end = cells[position + 1]?.index ?? Math.min(html.length, start + 800);
-
-		// An unmarked day is a plain cell; a marked one carries an icon.
-		if (!/att-icon|data-type=/i.test(html.slice(start, end))) continue;
-
-		const date = normalizeDate(cell[1]);
-		if (!date || seen.has(date)) continue;
-
-		seen.add(date);
-		dates.push(date);
-	}
-
-	return dates;
-}
-
-/**
  * Document handles from the documents page, in the order they are rendered.
  *
  * Some districts do not put a document id in the grid columns at all; the only
@@ -532,6 +501,26 @@ export function normalizeDate(value: string | undefined): string {
 	const century = year >= 70 ? 1900 : 2000;
 
 	return `${match[1]}/${match[2]}/${century + year}`;
+}
+
+/** Dates StudentVUE marks with an actual attendance event. */
+export function parseAttendanceDates(html: string): string[] {
+	const cells = [...html.matchAll(/data-date=["']([^"']+)["']/gi)];
+	const dates: string[] = [];
+	const seen = new Set<string>();
+
+	for (const cell of cells) {
+		const cellEnd = html.indexOf('</td>', cell.index);
+		const contents = html.slice(cell.index, cellEnd < 0 ? undefined : cellEnd);
+		if (!/\batt-icon\b|data-type=["'](?:ABS|TDY|EXC|ACT)/i.test(contents)) continue;
+
+		const date = normalizeDate(cell[1]);
+		if (!date || seen.has(date)) continue;
+		seen.add(date);
+		dates.push(date);
+	}
+
+	return dates;
 }
 
 /** Formats a number the way the SOAP service did: no trailing zeros. */

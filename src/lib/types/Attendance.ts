@@ -4,19 +4,20 @@ export interface AttendanceResult {
 
 export interface Attendance {
 	Absences: Absences;
-	TotalExcused: AttendanceEventTotal;
-	TotalTardies: AttendanceEventTotal;
-	TotalUnexcused: AttendanceEventTotal;
-	TotalActivities: AttendanceEventTotal;
-	TotalUnexcusedTardies: AttendanceEventTotal;
-	ConcurrentSchoolsLists: string;
-	'_xmlns:xsd': string;
-	'_xmlns:xsi': string;
-	_Type: string;
-	_StartPeriod: string;
-	_EndPeriod: string;
-	_PeriodCount: string;
+	TotalExcused?: AttendanceEventTotal;
+	TotalTardies?: AttendanceEventTotal;
+	TotalUnexcused?: AttendanceEventTotal;
+	TotalActivities?: AttendanceEventTotal;
+	TotalUnexcusedTardies?: AttendanceEventTotal;
+	ConcurrentSchoolsLists?: string;
+	'_xmlns:xsd'?: string;
+	'_xmlns:xsi'?: string;
+	_Type?: string;
+	_StartPeriod?: string;
+	_EndPeriod?: string;
+	_PeriodCount?: string;
 	_SchoolName: string;
+	_HistoryWarning?: string;
 }
 
 export interface Absences {
@@ -31,6 +32,29 @@ export interface Absence {
 	_DailyIconName: string;
 	_CodeAllDayReasonType: string;
 	_CodeAllDayDescription: string;
+	Details?: AttendanceDayDetails;
+}
+
+export interface AttendanceDayDetails {
+	_SchoolName: string;
+	_TermName: string;
+	_Date: string;
+	_Reason: string;
+	_ArrivalTime: string;
+	_DepartureTime: string;
+	_RotationDay: string;
+	_Note: string;
+	Periods: AttendanceDetailPeriod[];
+}
+
+export interface AttendanceDetailPeriod {
+	_Number: string;
+	_Time: string;
+	_Course: string;
+	_Room: string;
+	_Teacher: string;
+	_Reason: string;
+	_Note: string;
 }
 
 export interface Periods {
