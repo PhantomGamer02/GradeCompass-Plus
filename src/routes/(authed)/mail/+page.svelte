@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { brand } from '$lib/brand';
-	import LoadingBanner from '$lib/components/LoadingBanner.svelte';
+	import LoadingStatusBanner from '$lib/components/LoadingStatusBanner.svelte';
 	import RecordLoadError from '$lib/components/RecordLoadError.svelte';
 	import RefreshIndicator from '$lib/components/RefreshIndicator.svelte';
 	import type { InboxItemListingsMessageXML } from '$lib/types/MailData';
@@ -54,7 +54,7 @@
 </svelte:head>
 
 {#if !mailDataState.loaded}
-	<LoadingBanner>Loading mail...</LoadingBanner>
+	<LoadingStatusBanner title="Loading mail..." />
 {/if}
 
 {#if mailDataState.lastRefresh !== undefined}

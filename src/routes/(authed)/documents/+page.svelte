@@ -2,7 +2,7 @@
 	import { bgColorVariants, tailwindColors } from '$lib';
 	import { brand } from '$lib/brand';
 	import DateBadge from '$lib/components/DateBadge.svelte';
-	import LoadingBanner from '$lib/components/LoadingBanner.svelte';
+	import LoadingStatusBanner from '$lib/components/LoadingStatusBanner.svelte';
 	import RecordLoadError from '$lib/components/RecordLoadError.svelte';
 	import RefreshIndicator from '$lib/components/RefreshIndicator.svelte';
 	import { Badge } from '$lib/components/ui/badge';
@@ -49,7 +49,7 @@
 </svelte:head>
 
 {#if !documentsState.loaded}
-	<LoadingBanner>Loading documents...</LoadingBanner>
+	<LoadingStatusBanner title="Loading documents..." />
 {/if}
 
 {#if documentsState.lastRefresh !== undefined}

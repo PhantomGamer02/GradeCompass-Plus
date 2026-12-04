@@ -7,7 +7,7 @@
 		type AttendanceStatus,
 	} from '$lib/attendance';
 	import { brand } from '$lib/brand';
-	import LoadingBanner from '$lib/components/LoadingBanner.svelte';
+	import LoadingStatusBanner from '$lib/components/LoadingStatusBanner.svelte';
 	import RecordLoadError from '$lib/components/RecordLoadError.svelte';
 	import RefreshIndicator from '$lib/components/RefreshIndicator.svelte';
 	import type { Absence, Period } from '$lib/types/Attendance';
@@ -291,7 +291,7 @@
 </svelte:head>
 
 {#if !attendanceState.loaded}
-	<LoadingBanner>Loading attendance...</LoadingBanner>
+	<LoadingStatusBanner title="Loading attendance..." />
 {/if}
 
 {#if attendanceState.lastRefresh !== undefined}
