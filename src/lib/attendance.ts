@@ -34,7 +34,10 @@ export function classifyAttendanceStatus(values: (string | undefined)[]): Attend
 	if (/not\s+scheduled|non-instructional/.test(text)) return 'Not Scheduled';
 	if (/unexcused|non\s*ada|icon[_-]?unexcused/.test(text)) return 'Unexcused';
 	if (/tardy|\blate\b|icon[_-]?tardy/.test(text)) return 'Tardy';
-	if (/activity|field trip|icon[_-]?activity|data-type[^a-z]*act\b/.test(text)) return 'Activity';
+	if (
+		/activity|field trip|school\s*related|icon[_-]?activity|data-type[^a-z]*act\b/.test(text)
+	)
+		return 'Activity';
 	if (/excused|medical|dent|illness|sickness|school pass|court|relig|icon[_-]?excused/.test(text))
 		return 'Excused';
 	if (/present|icon[_-]?present/.test(text)) return 'Present';

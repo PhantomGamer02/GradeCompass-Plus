@@ -61,7 +61,10 @@
 					<Card.Header>
 						<Card.Title class="mx-auto flex items-center gap-2 text-2xl font-bold tracking-tight">
 							<img src="/logo.png" class="h-8 w-8" alt="{brand} icon" />
-							{brand}
+							{brand.replace(/ Plus$/, '')}
+							<span class="bg-gradient-to-r from-[#8c52ff] via-[#a855f7] to-[#c084fc] bg-clip-text text-transparent">
+								Plus
+							</span>
 						</Card.Title>
 					</Card.Header>
 

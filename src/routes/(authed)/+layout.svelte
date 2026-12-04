@@ -33,7 +33,10 @@
 				>
 					<img src="/logo.png" class="size-6" alt={brand} />
 					<span>
-						{brand}
+						{brand.replace(/ Plus$/, '')}
+						<span class="bg-gradient-to-r from-[#8c52ff] via-[#a855f7] to-[#c084fc] bg-clip-text text-transparent">
+							Plus
+						</span>
 					</span>
 				</a>
 			</header>

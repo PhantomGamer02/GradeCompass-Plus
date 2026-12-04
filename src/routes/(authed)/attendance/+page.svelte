@@ -11,8 +11,14 @@
 	import RecordLoadError from '$lib/components/RecordLoadError.svelte';
 	import RefreshIndicator from '$lib/components/RefreshIndicator.svelte';
 	import type { Absence, Period } from '$lib/types/Attendance';
+	import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days';
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
+	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
+	import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
+	import CircleXIcon from '@lucide/svelte/icons/circle-x';
+	import ClockIcon from '@lucide/svelte/icons/clock';
+	import MinusIcon from '@lucide/svelte/icons/minus';
 	import { attendanceState, loadAttendance } from './attendance.svelte';
 
 	loadAttendance();
@@ -65,25 +71,6 @@
 
 	function statusLabel(status: AttendanceStatus) {
 		return status === 'Unknown' ? 'Unclassified Event' : status;
-	}
-
-	function statusMarker(status: AttendanceStatus) {
-		switch (status) {
-			case 'Present':
-				return 'P';
-			case 'Excused':
-				return 'E';
-			case 'Unexcused':
-				return 'A';
-			case 'Tardy':
-				return 'T';
-			case 'Activity':
-				return 'A';
-			case 'Not Scheduled':
-				return '—';
-			default:
-				return '';
-		}
 	}
 
 	function cleanReason(value: string | undefined) {
@@ -283,6 +270,22 @@
 	}
 </script>
 
+{#snippet statusIcon(status: AttendanceStatus)}
+	{#if status === 'Excused'}
+		<CircleCheckIcon class="size-3.5" aria-hidden="true" />
+	{:else if status === 'Unexcused'}
+		<CircleXIcon class="size-3.5" aria-hidden="true" />
+	{:else if status === 'Tardy'}
+		<ClockIcon class="size-3.5" aria-hidden="true" />
+	{:else if status === 'Activity'}
+		<CalendarDaysIcon class="size-3.5" aria-hidden="true" />
+	{:else if status === 'Not Scheduled'}
+		<MinusIcon class="size-3.5" aria-hidden="true" />
+	{:else}
+		<CircleAlertIcon class="size-3.5" aria-hidden="true" />
+	{/if}
+{/snippet}
+
 <svelte:head>
 	<title>Attendance - {brand}</title>
 </svelte:head>
@@ -384,8 +387,8 @@
 													>
 														{cell.date.getDate()}
 																{#if status !== 'Present'}
-															<span class={`absolute bottom-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[9px] font-semibold ${statusClasses[status]}`}>
-																		{statusMarker(status)}
+															<span class={`absolute bottom-0.5 right-0.5 flex h-5 min-w-5 items-center justify-center rounded-md px-1 ${statusClasses[status]}`}>
+																{@render statusIcon(status)}
 															</span>
 														{/if}
 													</button>
@@ -416,17 +419,17 @@
 					{#each attendanceEventStatuses as status (status)}
 						<span class="inline-flex items-center gap-2">
 							<span
-								class={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-semibold ${statusClasses[status]}`}
+														class={`inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1 ${statusClasses[status]}`}
 							>
-															{statusMarker(status)}
+																		{@render statusIcon(status)}
 							</span>
 							{statusLabel(status)}
 						</span>
 					{/each}
 					<span class="inline-flex items-center gap-2">
 						<span
-							class={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-semibold ${statusClasses['Not Scheduled']}`}
-						>—</span
+							class={`inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1 ${statusClasses['Not Scheduled']}`}
+						>{@render statusIcon('Not Scheduled')}</span
 						>
 						Not Scheduled
 					</span>

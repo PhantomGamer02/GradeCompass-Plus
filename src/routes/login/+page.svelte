@@ -102,7 +102,12 @@
 			<div class="mb-4 flex flex-col items-center gap-2">
 					<img src="/logo.png" class="h-8 w-8" alt={brand} />
 
-				<h1 class="text-xl font-bold">Log in to {brand}</h1>
+				<h1 class="text-xl font-bold">
+					Log in to {brand.replace(/ Plus$/, '')}
+					<span class="bg-gradient-to-r from-[#8c52ff] via-[#a855f7] to-[#c084fc] bg-clip-text text-transparent">
+						Plus
+					</span>
+				</h1>
 
 			</div>
 

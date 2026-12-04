@@ -117,7 +117,10 @@
 			<div class="m-2 flex flex-row items-center">
 				<img src="/logo.png" class="size-6" alt={brand} />
 				<span class="ml-2 text-lg font-bold tracking-tight">
-					{brand}
+					{brand.replace(/ Plus$/, '')}
+					<span class="bg-gradient-to-r from-[#8c52ff] via-[#a855f7] to-[#c084fc] bg-clip-text text-transparent">
+						Plus
+					</span>
 				</span>
 			</div>
 		</Sidebar.MenuItem>
