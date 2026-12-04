@@ -126,8 +126,8 @@ export class StudentAccount {
 		return gradebook;
 	}
 
-	async attendance(): Promise<Attendance> {
-		const { attendance } = await this.request<{ attendance: Attendance }>('attendance');
+	async attendance(options: { fromDate?: string; toDate?: string } = {}): Promise<Attendance> {
+		const { attendance } = await this.request<{ attendance: Attendance }>('attendance', options);
 		return attendance;
 	}
 

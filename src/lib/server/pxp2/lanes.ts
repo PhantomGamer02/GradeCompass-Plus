@@ -724,7 +724,8 @@ async function fetchCalendarDay(
 /** Reads historical event details from the portal when the mobile API omits them. */
 export async function fetchPortalAttendance(
 	session: PortalSession,
-	context: PortalContext
+	context: PortalContext,
+	options: { fromDate?: string; toDate?: string } = {}
 ): Promise<Attendance> {
 	const { html, path } = await resolveModulePage(session, context, 'attendance');
 	const schoolName = context.school?.SchoolName ?? '';
@@ -740,17 +741,28 @@ export async function fetchPortalAttendance(
 	}
 	const directRecords = [...gridRecords.values()];
 	const calendarDates = parseAttendanceCalendarDates(html);
+	const fromDate = options.fromDate ? attendanceDateKey(options.fromDate) : '';
+	const toDate = options.toDate ? attendanceDateKey(options.toDate) : '9999-12-31';
+	const inRange = (value: string) => {
+		const key = attendanceDateKey(value);
+		return key >= fromDate && key <= toDate;
+	};
+	const filteredDirectRecords = directRecords.filter((record) => inRange(record._AbsenceDate));
+	const filteredSchoolDays = schoolDays.filter(inRange);
+	const filteredCalendarDates = calendarDates.filter(inRange);
 	const dates = [
 		...new Set([
-			...directRecords.map((record) => record._AbsenceDate),
-			...schoolDays,
-			...parseAttendanceDates(html),
-			...calendarDates,
-			...schoolYearProbeDates(calendarDates.length > 0 ? calendarDates : schoolDays)
+			...filteredDirectRecords.map((record) => record._AbsenceDate),
+			...filteredSchoolDays,
+			...parseAttendanceDates(html).filter(inRange),
+			...filteredCalendarDates,
+			...schoolYearProbeDates(
+				filteredCalendarDates.length > 0 ? filteredCalendarDates : filteredSchoolDays
+			).filter(inRange)
 		])
 	].slice(0, MAX_ATTENDANCE_DAYS);
-	const absences: Absence[] = [...directRecords];
-	const scheduledDays = new Set(schoolDays);
+	const absences: Absence[] = [...filteredDirectRecords];
+	const scheduledDays = new Set(filteredSchoolDays);
 	const warnings: string[] = [];
 
 	for (let batchStart = 0; batchStart < dates.length; batchStart += 8) {
@@ -838,6 +850,16 @@ export async function fetchPortalAttendance(
 				: undefined,
 		_HistoryWarning: warnings.length > 0 ? warnings.join('; ') : undefined
 	};
+}
+
+function attendanceDateKey(value: string): string {
+	const us = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+	if (us) return `${us[3]}-${us[1].padStart(2, '0')}-${us[2].padStart(2, '0')}`;
+
+	const iso = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+	if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+
+	return value;
 }
 
 /* ------------------------------------------------------------------ *

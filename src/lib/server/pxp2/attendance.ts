@@ -294,14 +294,24 @@ function fromResponses(responses: StudentVueAttendanceResponses): Attendance {
 	};
 }
 
+export interface AttendanceFetchOptions {
+	fetch?: FetchLike;
+	fromDate?: string;
+	toDate?: string;
+}
+
 export async function fetchStudentAttendance(
 	domain: string,
 	username: string,
 	password: string,
-	options: { fetch?: FetchLike } = {}
+	options: AttendanceFetchOptions = {}
 ): Promise<Attendance> {
 	const client = new StudentVueMobileClient(domain, username, password, options);
-	const attendance = fromResponses(await client.attendance());
+	const attendance = restrictAttendanceToRange(
+		fromResponses(await client.attendance()),
+		options.fromDate,
+		options.toDate
+	);
 	const historyUnavailable = /Attendance data not available for this school/i.test(
 		attendance._HistoryWarning ?? ''
 	);
@@ -310,7 +320,7 @@ export async function fetchStudentAttendance(
 		const portalAttendance = await withSession(
 			{ domain, username, password },
 			async (session, entry) =>
-				fetchPortalAttendance(session, await resolveContext(session, entry)),
+				fetchPortalAttendance(session, await resolveContext(session, entry), options),
 			{ fetch: options.fetch }
 		);
 		const mobileRecords = attendance.Absences.Absence ?? [];
@@ -390,4 +400,39 @@ export async function fetchStudentAttendance(
 			_SchoolDaysWarning: `School calendar dates could not be loaded: ${message}`
 		};
 	}
+}
+
+function dateKey(value: string): string {
+	const us = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+	if (us) return `${us[3]}-${us[1].padStart(2, '0')}-${us[2].padStart(2, '0')}`;
+
+	const iso = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+	if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+
+	return value;
+}
+
+function restrictAttendanceToRange(
+	attendance: Attendance,
+	fromDate?: string,
+	toDate?: string
+): Attendance {
+	if (!fromDate && !toDate) return attendance;
+
+	const from = fromDate ? dateKey(fromDate) : '';
+	const to = toDate ? dateKey(toDate) : '9999-12-31';
+	const inRange = (value: string) => {
+		const key = dateKey(value);
+		return key >= from && key <= to;
+	};
+
+	return {
+		...attendance,
+		Absences: {
+			Absence: (attendance.Absences.Absence ?? []).filter((record) =>
+				inRange(record._AbsenceDate)
+			)
+		},
+		_SchoolDays: attendance._SchoolDays?.filter(inRange)
+	};
 }

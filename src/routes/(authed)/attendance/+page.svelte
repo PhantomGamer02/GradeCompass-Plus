@@ -290,13 +290,13 @@
 	<title>Attendance - {brand}</title>
 </svelte:head>
 
-{#if !attendanceState.loaded}
+{#if attendanceState.refreshing}
 	<LoadingStatusBanner title="Loading attendance..." />
 {/if}
 
 {#if attendanceState.lastRefresh !== undefined}
 	<RefreshIndicator
-		canRefresh={attendanceState.loaded}
+		canRefresh={attendanceState.loaded && !attendanceState.refreshing}
 		lastRefresh={attendanceState.lastRefresh}
 		refresh={() => loadAttendance(true)}
 	/>

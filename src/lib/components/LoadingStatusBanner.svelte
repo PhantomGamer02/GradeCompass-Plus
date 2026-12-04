@@ -10,7 +10,7 @@
 		notice?: string;
 	}
 
-	let { title, status = 'Pending', notice = 'This may take up to 6 minutes.' }: Props = $props();
+	let { title, status = 'Pending', notice = 'This may take up to 5 minutes.' }: Props = $props();
 	let stopwatch = $state(0);
 
 	onMount(() => {
