@@ -26,8 +26,11 @@
  * ```
  */
 declare module '$env/static/private' {
+	export const NVM_INC: string;
+	export const MANPATH: string;
 	export const TERM_PROGRAM: string;
 	export const NODE: string;
+	export const NVM_CD_FLAGS: string;
 	export const TERM: string;
 	export const SHELL: string;
 	export const TMPDIR: string;
@@ -37,6 +40,7 @@ declare module '$env/static/private' {
 	export const MallocNanoZone: string;
 	export const npm_config_local_prefix: string;
 	export const USER: string;
+	export const NVM_DIR: string;
 	export const COMMAND_MODE: string;
 	export const SSH_AUTH_SOCK: string;
 	export const __CF_USER_TEXT_ENCODING: string;
@@ -52,17 +56,20 @@ declare module '$env/static/private' {
 	export const npm_lifecycle_event: string;
 	export const npm_package_name: string;
 	export const LANG: string;
+	export const LOCAL_GIT_DIRECTORY: string;
 	export const VSCODE_GIT_ASKPASS_EXTRA_ARGS: string;
 	export const XPC_FLAGS: string;
+	export const MACH_PORT_RENDEZVOUS_PEER_VALDATION: string;
 	export const npm_package_version: string;
 	export const XPC_SERVICE_NAME: string;
 	export const VSCODE_INJECTION: string;
-	export const SHLVL: string;
 	export const HOME: string;
+	export const SHLVL: string;
 	export const VSCODE_GIT_ASKPASS_MAIN: string;
 	export const LOGNAME: string;
 	export const npm_lifecycle_script: string;
 	export const VSCODE_GIT_IPC_HANDLE: string;
+	export const NVM_BIN: string;
 	export const BUN_INSTALL: string;
 	export const npm_config_user_agent: string;
 	export const VSCODE_GIT_ASKPASS_NODE: string;
@@ -100,8 +107,11 @@ declare module '$env/static/public' {
  */
 declare module '$env/dynamic/private' {
 	export const env: {
+		NVM_INC: string;
+		MANPATH: string;
 		TERM_PROGRAM: string;
 		NODE: string;
+		NVM_CD_FLAGS: string;
 		TERM: string;
 		SHELL: string;
 		TMPDIR: string;
@@ -111,6 +121,7 @@ declare module '$env/dynamic/private' {
 		MallocNanoZone: string;
 		npm_config_local_prefix: string;
 		USER: string;
+		NVM_DIR: string;
 		COMMAND_MODE: string;
 		SSH_AUTH_SOCK: string;
 		__CF_USER_TEXT_ENCODING: string;
@@ -126,17 +137,20 @@ declare module '$env/dynamic/private' {
 		npm_lifecycle_event: string;
 		npm_package_name: string;
 		LANG: string;
+		LOCAL_GIT_DIRECTORY: string;
 		VSCODE_GIT_ASKPASS_EXTRA_ARGS: string;
 		XPC_FLAGS: string;
+		MACH_PORT_RENDEZVOUS_PEER_VALDATION: string;
 		npm_package_version: string;
 		XPC_SERVICE_NAME: string;
 		VSCODE_INJECTION: string;
-		SHLVL: string;
 		HOME: string;
+		SHLVL: string;
 		VSCODE_GIT_ASKPASS_MAIN: string;
 		LOGNAME: string;
 		npm_lifecycle_script: string;
 		VSCODE_GIT_IPC_HANDLE: string;
+		NVM_BIN: string;
 		BUN_INSTALL: string;
 		npm_config_user_agent: string;
 		VSCODE_GIT_ASKPASS_NODE: string;

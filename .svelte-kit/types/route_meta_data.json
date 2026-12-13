@@ -30,6 +30,9 @@
 	"/api/pxp2/mail": [
 		"src/routes/api/pxp2/mail/+server.ts"
 	],
+	"/api/pxp2/schedule": [
+		"src/routes/api/pxp2/schedule/+server.ts"
+	],
 	"/api/pxp2/studentinfo": [
 		"src/routes/api/pxp2/studentinfo/+server.ts"
 	],
@@ -69,6 +72,9 @@
 		"src/routes/+layout.server.ts"
 	],
 	"/privacy/data": [
+		"src/routes/+layout.server.ts"
+	],
+	"/(authed)/schedule": [
 		"src/routes/+layout.server.ts"
 	],
 	"/(authed)/studentinfo": [

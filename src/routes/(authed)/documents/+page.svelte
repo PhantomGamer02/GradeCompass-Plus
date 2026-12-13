@@ -49,7 +49,7 @@
 </svelte:head>
 
 {#if !documentsState.loaded}
-	<LoadingStatusBanner title="Loading documents..." />
+	<LoadingStatusBanner title="Loading Documents..." />
 {/if}
 
 {#if documentsState.lastRefresh !== undefined}

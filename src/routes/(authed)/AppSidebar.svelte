@@ -11,6 +11,7 @@
 	import { getActiveGradebook } from '$lib/grades/gradebook';
 	import AppWindowMacIcon from '@lucide/svelte/icons/app-window-mac';
 	import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days';
+	import CalendarClockIcon from '@lucide/svelte/icons/calendar-clock';
 	import CircleUserIcon from '@lucide/svelte/icons/circle-user';
 	import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
 	import FolderOpenIcon from '@lucide/svelte/icons/folder-open';
@@ -54,6 +55,11 @@
 			title: 'Attendance',
 			url: '/attendance',
 			icon: CalendarDaysIcon
+			},
+			{
+				title: 'Schedule',
+				url: '/schedule',
+				icon: CalendarClockIcon
 			}
 		],
 		documents: {

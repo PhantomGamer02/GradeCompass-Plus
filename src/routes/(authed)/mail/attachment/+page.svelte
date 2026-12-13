@@ -40,7 +40,7 @@
 
 {#if attachmentURLPromise}
 	{#await attachmentURLPromise}
-		<LoadingBanner>Loading attachment...</LoadingBanner>
+		<LoadingBanner>Loading Attachment...</LoadingBanner>
 	{:then}
 		<LoadingBanner>Redirecting...</LoadingBanner>
 	{:catch error}

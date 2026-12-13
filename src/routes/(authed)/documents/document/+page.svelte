@@ -41,7 +41,7 @@
 
 {#if reportCardURLPromise}
 	{#await reportCardURLPromise}
-		<LoadingBanner>Loading document...</LoadingBanner>
+		<LoadingBanner>Loading Document...</LoadingBanner>
 	{:then}
 		<LoadingBanner>Redirecting...</LoadingBanner>
 	{:catch error}

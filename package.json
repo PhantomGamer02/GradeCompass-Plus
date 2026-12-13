@@ -5,6 +5,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "bun run -b vite dev --host gradecompass.localhost",
+		"dev:8000": "bun run -b vite dev --host localhost --port 8000",
 		"build": "bun run -b vite build",
 		"preview": "bun run -b vite preview --host gradecompass.localhost",
 		"test": "bun test",

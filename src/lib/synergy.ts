@@ -15,6 +15,7 @@
  */
 
 import type { Attendance } from '$lib/types/Attendance';
+import type { AttendanceDetailPeriod } from '$lib/types/Attendance';
 import type { Documents } from '$lib/types/Documents';
 import type { MailData } from '$lib/types/MailData';
 import type { StudentInfo } from '$lib/types/StudentInfo';
@@ -42,6 +43,13 @@ interface Credentials {
 	domain: string;
 	username: string;
 	password: string;
+}
+
+export interface ScheduleDay {
+	date: string;
+	schoolName: string;
+	notScheduled: boolean;
+	periods: AttendanceDetailPeriod[];
 }
 
 /** Strips a pasted portal URL down to the bare host. */
@@ -129,6 +137,11 @@ export class StudentAccount {
 	async attendance(options: { fromDate?: string; toDate?: string } = {}): Promise<Attendance> {
 		const { attendance } = await this.request<{ attendance: Attendance }>('attendance', options);
 		return attendance;
+	}
+
+	async schedule(date: string): Promise<ScheduleDay> {
+		const { schedule } = await this.request<{ schedule: ScheduleDay }>('schedule', { date });
+		return schedule;
 	}
 
 	async studentInfo(): Promise<StudentInfo> {

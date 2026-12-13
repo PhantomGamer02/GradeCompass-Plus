@@ -185,7 +185,7 @@ async function fetchClassDetailHtml(
 	period: FocusGradingPeriod,
 	focusClass: FocusClass,
 	focusKey: string
-): Promise<string> {
+): Promise<{ html: string; focusKey: string }> {
 	const response = await session.postJson<PxpResponse<LoadControlData>>(
 		LOAD_CONTROL,
 		{
@@ -211,7 +211,8 @@ async function fetchClassDetailHtml(
 		{ AGU: context.agu, ...(focusKey ? { FOCUS_KEY: focusKey } : {}) }
 	);
 
-	return unwrap(response, 'class details').data.html ?? '';
+	const detail = unwrap(response, 'class details');
+	return { html: detail.data.html ?? '', focusKey: detail.focusKey };
 }
 
 /** Reads the focused class's gradebook JSON: categories, weights, and marks. */
@@ -286,15 +287,23 @@ export async function fetchGradebook(
 	// so overlapping requests would hand back another course's grades.
 	for (const focusClass of classes) {
 		let html = '';
+		let detailFocusKey = focusKey;
 
 		try {
-			html = await fetchClassDetailHtml(session, context, period, focusClass, focusKey);
+			const detail = await fetchClassDetailHtml(session, context, period, focusClass, focusKey);
+			html = detail.html;
+			detailFocusKey = detail.focusKey || focusKey;
 		} catch (error) {
 			if (error instanceof PortalAuthError) throw error;
 			// Keep the course listed even if its detail pane fails to load.
 		}
 
-		const classData = html ? await fetchClassData(session, focusKey) : undefined;
+		const fetchedClassData = html ? await fetchClassData(session, detailFocusKey) : undefined;
+		const classData =
+			fetchedClassData?.classId !== undefined && focusClass.ID !== undefined &&
+			Number(fetchedClassData.classId) !== Number(focusClass.ID)
+				? undefined
+				: fetchedClassData;
 
 		sources.push({
 			focusClass,

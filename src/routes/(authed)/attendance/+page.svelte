@@ -291,7 +291,7 @@
 </svelte:head>
 
 {#if attendanceState.refreshing}
-	<LoadingStatusBanner title="Loading attendance..." />
+	<LoadingStatusBanner title="Loading Attendance..." />
 {/if}
 
 {#if attendanceState.lastRefresh !== undefined}

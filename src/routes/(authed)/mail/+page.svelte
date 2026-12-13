@@ -54,7 +54,7 @@
 </svelte:head>
 
 {#if !mailDataState.loaded}
-	<LoadingStatusBanner title="Loading mail..." />
+	<LoadingStatusBanner title="Loading Mail..." />
 {/if}
 
 {#if mailDataState.lastRefresh !== undefined}

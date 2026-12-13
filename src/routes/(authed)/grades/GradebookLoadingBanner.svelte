@@ -10,6 +10,6 @@
 </script>
 
 <LoadingStatusBanner
-	title={`Loading ${loadingReportPeriodName ?? 'grades'}...`}
+	title={`Loading ${loadingReportPeriodName ? `${loadingReportPeriodName} Grades` : 'Grades'}...`}
 	{status}
 /> 

@@ -21,7 +21,8 @@ export const nodes = [
 	() => import('./nodes/14'),
 	() => import('./nodes/15'),
 	() => import('./nodes/16'),
-	() => import('./nodes/17')
+	() => import('./nodes/17'),
+	() => import('./nodes/18')
 ];
 
 export const server_loads = [0];
@@ -29,18 +30,19 @@ export const server_loads = [0];
 export const dictionary = {
 		"/": [4],
 		"/(authed)/attendance": [7,[2]],
-		"/(authed)/documents": [14,[2]],
-		"/(authed)/documents/document": [15,[2]],
+		"/(authed)/documents": [15,[2]],
+		"/(authed)/documents/document": [16,[2]],
 		"/(authed)/grades": [8,[2,3]],
 		"/(authed)/grades/data": [10,[2,3]],
 		"/(authed)/grades/[index]": [~9,[2,3]],
-		"/login": [17],
-		"/(authed)/mail": [11,[2]],
-		"/(authed)/mail/attachment": [12,[2]],
-		"/migrate/import": [16],
+		"/login": [18],
+		"/(authed)/mail": [12,[2]],
+		"/(authed)/mail/attachment": [13,[2]],
+		"/migrate/import": [17],
 		"/privacy": [5],
 		"/privacy/data": [6],
-		"/(authed)/studentinfo": [13,[2]]
+		"/(authed)/schedule": [11,[2]],
+		"/(authed)/studentinfo": [14,[2]]
 	};
 
 export const hooks = {

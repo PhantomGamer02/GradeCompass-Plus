@@ -721,6 +721,30 @@ async function fetchCalendarDay(
 	};
 }
 
+export interface PortalScheduleDay {
+	date: string;
+	schoolName: string;
+	notScheduled: boolean;
+	periods: AttendanceDetailPeriod[];
+}
+
+/** Loads one day's actual bell schedule, including future days. */
+export async function fetchPortalSchedule(
+	session: PortalSession,
+	context: PortalContext,
+	date: string
+): Promise<PortalScheduleDay> {
+	const { path } = await resolveModulePage(session, context, 'attendance');
+	const day = await fetchCalendarDay(session, context, date, path);
+
+	return {
+		date,
+		schoolName: context.school?.SchoolName ?? '',
+		notScheduled: day.notScheduled,
+		periods: day.scheduleDetails
+	};
+}
+
 /** Reads historical event details from the portal when the mobile API omits them. */
 export async function fetchPortalAttendance(
 	session: PortalSession,

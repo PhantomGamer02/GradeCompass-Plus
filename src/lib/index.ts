@@ -97,7 +97,7 @@ export interface LocalStorageCache<T> {
  * keeps crashing it. Raising this discards every stored record.
  */
 // Document identifiers changed from portal URLs to StudentVUE mobile GUIDs.
-export const CACHE_VERSION = 12;
+export const CACHE_VERSION = 13;
 
 /**
  * Identifies whose data a cache entry holds.

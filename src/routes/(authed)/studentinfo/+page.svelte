@@ -119,7 +119,7 @@
 </svelte:head>
 
 {#if !studentInfoState.loaded}
-	<LoadingStatusBanner title="Loading student info..." />
+	<LoadingStatusBanner title="Loading Student Info..." />
 {/if}
 
 {#if studentInfoState.lastRefresh !== undefined}
